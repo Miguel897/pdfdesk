@@ -1,15 +1,26 @@
 # Weekly NuGet updates (grouped) and monthly GitHub Actions updates. Review by hand: PDFium updates
 # carry security fixes for parsing untrusted PDFs, so keep them flowing (PRD §7.6).
+# cooldown: version updates wait 7 days after a release (supply-chain safeguard); security updates
+# are not delayed.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       tests:
         patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet*"]
+    ignore:
+      # PDFsharp 6.5.0+ is AGPL-3.0 or commercial (6.2.x is MIT): do not upgrade without a licensing
+      # decision. See CHANGELOG / docs.pdfsharp.net/General/License/License.html.
+      - dependency-name: PDFsharp
+        versions: [">= 6.5.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
