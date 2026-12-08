@@ -34,7 +34,7 @@ public sealed partial class CandidateViewModel(CombineCandidate candidate, Actio
     partial void OnIsIncludedChanged(bool value) => changed();
 }
 
-/// <summary>Combine dialog (PRD §5.3): pick a folder, choose and order its PDFs.</summary>
+/// <summary>Combine dialog (PRD §5.3): pick a folder, choose and order its PDFs and images.</summary>
 public sealed partial class CombineViewModel : ObservableObject
 {
     private CancellationTokenSource? _scan;
@@ -133,7 +133,7 @@ public sealed partial class CombineViewModel : ObservableObject
                 Items.Add(new CandidateViewModel(candidate, OnSelectionChanged) { RelativeFolder = folder == "." ? "" : folder });
             }
 
-            Message = Items.Count == 0 ? "No PDF files in this folder." : "";
+            Message = Items.Count == 0 ? "No PDF or image files in this folder." : "";
             App.Settings.LastFolder = Folder;
         }
         catch (OperationCanceledException)

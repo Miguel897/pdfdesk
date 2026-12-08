@@ -295,6 +295,157 @@ internal static unsafe partial class PdfiumNative
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FORM_ForceToKillFocus(nint form);
 
+    // Page creation, images.
+    public const int FlattenPrint = 1;
+
+    // Text search flags.
+    public const uint MatchCase = 0x1;
+    public const uint MatchWholeWord = 0x2;
+
+    // Action types.
+    public const uint ActionGoTo = 1;
+    public const uint ActionUri = 3;
+
+    /// <summary>FPDF_FILEACCESS: file length, GetBlock callback, user parameter.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FileAccess
+    {
+        public uint FileLength; // C "unsigned long": 32-bit on Windows
+        public delegate* unmanaged<nint, uint, byte*, uint, int> GetBlock;
+        public nint Param;
+    }
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFPage_New(nint document, int pageIndex, double width, double height);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFPage_Flatten(nint page, int flags);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFPageObj_NewImageObj(nint document);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFImageObj_LoadJpegFileInline(nint pages, int count, nint imageObject, FileAccess* fileAccess);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFImageObj_SetBitmap(nint pages, int count, nint imageObject, nint bitmap);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFImageObj_SetMatrix(nint imageObject, double a, double b, double c, double d, double e, double f);
+
+    // Text pages and search.
+    [LibraryImport(Lib)]
+    public static partial nint FPDFText_LoadPage(nint page);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFText_ClosePage(nint textPage);
+
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FPDFText_FindStart(nint textPage, string findWhat, uint flags, int startIndex);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFText_FindNext(nint search);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_GetSchResultIndex(nint search);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_GetSchCount(nint search);
+
+    [LibraryImport(Lib)]
+    public static partial void FPDFText_FindClose(nint search);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_CountRects(nint textPage, int startIndex, int count);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFText_GetRect(nint textPage, int rectIndex, out double left, out double top, out double right, out double bottom);
+
+    // Bookmarks, links, actions.
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetFirstChild(nint document, nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetNextSibling(nint document, nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial uint FPDFBookmark_GetTitle(nint bookmark, nint buffer, uint length);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetDest(nint document, nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFBookmark_GetAction(nint bookmark);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFDest_GetDestPageIndex(nint document, nint dest);
+
+    [LibraryImport(Lib)]
+    public static partial uint FPDFAction_GetType(nint action);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFAction_GetDest(nint document, nint action);
+
+    [LibraryImport(Lib)]
+    public static partial uint FPDFAction_GetURIPath(nint document, nint action, nint buffer, uint length);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFLink_Enumerate(nint page, ref int startPos, out nint link);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFLink_GetAnnotRect(nint link, out RectF rect);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFLink_GetDest(nint document, nint link);
+
+    [LibraryImport(Lib)]
+    public static partial nint FPDFLink_GetAction(nint link);
+
+    /// <summary>Loads JPEG bytes into an image object as is (DCT data kept, no re-encoding).</summary>
+    public static bool LoadJpeg(nint imageObject, byte[] jpeg)
+    {
+        fixed (byte* data = jpeg)
+        {
+            var access = new FileAccess { FileLength = (uint)jpeg.Length, GetBlock = &GetBlock, Param = (nint)data };
+            return FPDFImageObj_LoadJpegFileInline(0, 0, imageObject, &access);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static int GetBlock(nint param, uint position, byte* buffer, uint size)
+    {
+        Buffer.MemoryCopy((byte*)param + position, buffer, size, size);
+        return 1;
+    }
+
+    /// <summary>Reads a byte string (ASCII/UTF-8, NUL-terminated) from a PDFium getter.</summary>
+    public static string GetByteString(Func<nint, uint, uint> call)
+    {
+        var bytes = call(0, 0);
+        if (bytes <= 1)
+        {
+            return "";
+        }
+
+        var buffer = Marshal.AllocHGlobal((int)bytes);
+        try
+        {
+            call(buffer, bytes);
+            return Marshal.PtrToStringUTF8(buffer) ?? "";
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
     /// <summary>Reads a UTF-16LE string from a PDFium "buffer, length → bytes needed" getter.</summary>
     public static string GetString(Func<nint, uint, uint> call)
     {

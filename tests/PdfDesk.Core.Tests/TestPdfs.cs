@@ -64,6 +64,81 @@ internal static class TestPdfs
         return Numbered(dir, name, 2, password: password);
     }
 
+    /// <summary>
+    /// Two 400×400 pages: page 1 says "Hello world" at (50, 300) and "hello again" at (50, 200) and has a
+    /// link to page 2 over the first line and a URI link over the second; an outline "Chapter 1" → page 1,
+    /// with child "Section" → page 2.
+    /// </summary>
+    public static string WithTextLinksOutline(string dir, string name)
+    {
+        var pdf = new RawPdf();
+        var catalog = pdf.Reserve();
+        var tree = pdf.Reserve();
+        var page1 = pdf.Reserve();
+        var page2 = pdf.Reserve();
+        var font = pdf.Add(HelveticaFont);
+        var content = pdf.AddStream("<<>>", "BT /F1 20 Tf 50 300 Td (Hello world) Tj ET BT /F1 20 Tf 50 200 Td (hello again) Tj ET");
+        var goTo = pdf.Add($"<</Type /Annot /Subtype /Link /Rect [50 295 160 320] /Border [0 0 0] /Dest [{page2} 0 R /Fit]>>");
+        var uri = pdf.Add("<</Type /Annot /Subtype /Link /Rect [50 195 160 220] /Border [0 0 0] /A <</S /URI /URI (https://example.com/)>>>>");
+        pdf.Set(page1, $"<</Type /Page /Parent {tree} 0 R /MediaBox [0 0 400 400] /Resources <</Font <</F1 {font} 0 R>>>> "
+            + $"/Contents {content} 0 R /Annots [{goTo} 0 R {uri} 0 R]>>");
+        pdf.Set(page2, $"<</Type /Page /Parent {tree} 0 R /MediaBox [0 0 400 400] /Resources <<>>>>");
+        pdf.Set(tree, $"<</Type /Pages /Kids [{page1} 0 R {page2} 0 R] /Count 2>>");
+
+        var outlines = pdf.Reserve();
+        var chapter = pdf.Reserve();
+        var section = pdf.Add($"<</Title (Section) /Parent {chapter} 0 R /Dest [{page2} 0 R /Fit]>>");
+        pdf.Set(chapter, $"<</Title (Chapter 1) /Parent {outlines} 0 R /Dest [{page1} 0 R /Fit] /First {section} 0 R /Last {section} 0 R /Count 1>>");
+        pdf.Set(outlines, $"<</Type /Outlines /First {chapter} 0 R /Last {chapter} 0 R /Count 2>>");
+        pdf.Set(catalog, $"<</Type /Catalog /Pages {tree} 0 R /Outlines {outlines} 0 R>>");
+        var path = Path.Combine(dir, name);
+        pdf.Save(path, catalog);
+        return path;
+    }
+
+    /// <summary>A red image with a transparent right half, as PNG; or opaque red as JPEG (with an EXIF orientation).</summary>
+    public static string Image(string dir, string name, int width, int height, double dpi = 96, ushort? orientation = null)
+    {
+        var jpeg = name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var i = ((y * width) + x) * 4;
+                var opaque = jpeg || x < width / 2;
+                (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = ((byte)0, (byte)0, (byte)255, (byte)(opaque ? 255 : 0));
+            }
+        }
+
+        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(width, height, dpi, dpi,
+            System.Windows.Media.PixelFormats.Bgra32, null, pixels, width * 4);
+        System.Windows.Media.Imaging.BitmapEncoder encoder;
+        if (jpeg)
+        {
+            System.Windows.Media.Imaging.BitmapMetadata? metadata = null;
+            if (orientation is { } o)
+            {
+                metadata = new System.Windows.Media.Imaging.BitmapMetadata("jpg");
+                metadata.SetQuery("/app1/ifd/{ushort=274}", o);
+            }
+
+            var opaque = new System.Windows.Media.Imaging.FormatConvertedBitmap(bitmap, System.Windows.Media.PixelFormats.Bgr24, null, 0);
+            encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 90 };
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(opaque, null, metadata, null));
+        }
+        else
+        {
+            encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        }
+
+        var path = Path.Combine(dir, name);
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+        return path;
+    }
+
     /// <summary>A page with an AcroForm text field "person.name" and a checkbox "agree", then a second page.</summary>
     public static string Form(string dir, string name)
     {

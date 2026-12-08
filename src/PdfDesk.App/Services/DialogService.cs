@@ -1,6 +1,7 @@
 using System.Windows;
 using Microsoft.Win32;
 using PdfDesk.App.Views;
+using PdfDesk.Core.Model;
 
 namespace PdfDesk.App.Services;
 
@@ -36,6 +37,18 @@ public interface IDialogService
     /// <summary>Shows the Combine dialog; returns the ordered files, or null if cancelled.</summary>
     IReadOnlyList<string>? AskCombine();
 
+    /// <summary>Asks for one image file to place on a page; null if cancelled.</summary>
+    string? AskImagePath(string? folder);
+
+    /// <summary>Asks where to save page images (.png or .jpg); null if cancelled.</summary>
+    string? AskImageSavePath(string? folder, string fileName);
+
+    /// <summary>Shows the page number options; null if cancelled.</summary>
+    PageNumberOptions? AskPageNumbers(double fontSize, string color);
+
+    /// <summary>Shows the document properties for editing; null if cancelled.</summary>
+    DocumentInfo? AskProperties(DocumentInfo current);
+
     void ShowAbout();
 
     void ShowShortcuts();
@@ -45,6 +58,8 @@ public sealed class DialogService(Window owner) : IDialogService
 {
     private const string AppName = "PdfDesk";
     private const string PdfFilter = "PDF files (*.pdf)|*.pdf";
+    private const string ImagePatterns = "*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff";
+    private const string OpenFilter = $"PDF and image files|*.pdf;{ImagePatterns}|PDF files (*.pdf)|*.pdf|Images|{ImagePatterns}";
 
     public void ShowError(string message) =>
         MessageBox.Show(owner, message, AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -65,7 +80,7 @@ public sealed class DialogService(Window owner) : IDialogService
 
     public IReadOnlyList<string> AskOpenPaths(string? folder, bool multiple)
     {
-        var dialog = new OpenFileDialog { Filter = PdfFilter, Multiselect = multiple, InitialDirectory = folder ?? "" };
+        var dialog = new OpenFileDialog { Filter = OpenFilter, Multiselect = multiple, InitialDirectory = folder ?? "" };
         return dialog.ShowDialog(owner) == true ? dialog.FileNames : [];
     }
 
@@ -99,6 +114,44 @@ public sealed class DialogService(Window owner) : IDialogService
     {
         var dialog = new CombineWindow { Owner = owner };
         return dialog.ShowDialog() == true ? dialog.ViewModel.Result : null;
+    }
+
+    public string? AskImagePath(string? folder)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose an image to place on the page (e.g. a scanned signature)",
+            Filter = $"Images|{ImagePatterns}",
+            InitialDirectory = folder ?? "",
+        };
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
+    public string? AskImageSavePath(string? folder, string fileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export pages as images",
+            InitialDirectory = folder ?? "",
+            FileName = fileName,
+            Filter = "PNG image (*.png)|*.png|JPEG image (*.jpg)|*.jpg",
+            AddExtension = true,
+            DefaultExt = ".png",
+            OverwritePrompt = true,
+        };
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
+    public PageNumberOptions? AskPageNumbers(double fontSize, string color)
+    {
+        var dialog = new PageNumbersWindow(fontSize, color) { Owner = owner };
+        return dialog.ShowDialog() == true ? dialog.Options : null;
+    }
+
+    public DocumentInfo? AskProperties(DocumentInfo current)
+    {
+        var dialog = new PropertiesWindow(current) { Owner = owner };
+        return dialog.ShowDialog() == true ? dialog.Info : null;
     }
 
     public void ShowAbout() => new AboutWindow { Owner = owner }.ShowDialog();

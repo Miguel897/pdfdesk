@@ -80,7 +80,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool CanRedo => _document.CanRedo;
 
-    public string DocumentName => _document.FilePath is { } path ? Path.GetFileName(path) : HasDocument ? "Combined (unsaved)" : "";
+    public string DocumentName => _document.FilePath is { } path ? Path.GetFileName(path)
+        : !HasDocument ? ""
+        : UnsavedName() is { } name ? $"{name} (unsaved)" : "Combined (unsaved)";
+
+    /// <summary>For a new document made from one image: that image's name as a PDF.</summary>
+    private string? UnsavedName() =>
+        _document.Sources.Where(s => s.Kind != SourceKind.Blank).ToList() is [{ Kind: SourceKind.Image } image]
+            ? Path.ChangeExtension(image.FileName, ".pdf")
+            : null;
 
     public string Title => HasDocument ? $"{DocumentName}{(IsDirty ? " •" : "")} — PdfDesk" : "PdfDesk";
 
@@ -105,6 +113,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsTextTool), nameof(IsEditableTextTool))]
     public partial ToolMode Tool { get; set; }
 
+    partial void OnToolChanged(ToolMode value)
+    {
+        foreach (var page in Pages)
+        {
+            page.NotifyToolChanged();
+        }
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedOverlay), nameof(CurrentFontSize), nameof(CurrentColor))]
     public partial OverlayViewModel? SelectedOverlay { get; set; }
@@ -114,7 +130,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public partial int CurrentPageIndex { get; set; }
 
     [ObservableProperty]
-    public partial string Status { get; set; } = "Open a PDF, drop files here, or combine a folder.";
+    public partial string Status { get; set; } = "Open a PDF or image, drop files here, or combine a folder.";
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -181,7 +197,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var single = paths.Count == 1 && !combine;
+        // An image opened on its own becomes a new document: Save must not write a PDF over the image.
+        var single = paths.Count == 1 && !combine && document.Sources[0].Kind == SourceKind.Pdf;
         document.Initialize(pages, single ? paths[0] : null);
         ReplaceDocument(document);
         if (single)
@@ -189,7 +206,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             AddRecent(paths[0]);
         }
 
-        Status = single ? $"Opened {Path.GetFileName(paths[0])}" : $"Combined {document.Sources.Count} files — not saved yet";
+        Status = single ? $"Opened {Path.GetFileName(paths[0])}"
+            : paths.Count == 1 && !combine ? $"Opened {Path.GetFileName(paths[0])} as a new PDF — not saved yet"
+            : $"Combined {document.Sources.Count} files — not saved yet";
         ScrollToPage(0);
     }
 
@@ -237,7 +256,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                             break;
                         }
                     }
-                    catch (Exception ex) when (ex is PdfOpenException or IOException or UnauthorizedAccessException)
+                    catch (Exception ex) when (ex is PdfOpenException or IOException or UnauthorizedAccessException or NotSupportedException)
                     {
                         Log.Error($"Opening {path} failed", ex);
                         problems.Add($"{Path.GetFileName(path)}: {ex.Message}");
@@ -265,8 +284,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         old.Changed -= OnDocumentChanged;
         _document = document;
         _document.Changed += OnDocumentChanged;
+        CloseSearch();
         SelectedIds.Clear();
         SelectedOverlay = null;
+        SelectedImage = null;
         CurrentPageIndex = 0;
         Rebuild();
         ApplyZoomMode();
@@ -309,7 +330,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             CurrentPageIndex = Math.Clamp(CurrentPageIndex, 0, Math.Max(0, list.Count - 1));
             PagesReset?.Invoke(this, EventArgs.Empty);
+            if (IsSearchOpen)
+            {
+                _ = RunSearchAsync(); // matches are per page position
+            }
         }
+
+        if (SelectedImage is { } image && (!list.Contains(image.Page) || !image.Page.Images.Contains(image)))
+        {
+            SelectImage(null);
+        }
+
+        RebuildBookmarks();
+        OnPropertyChanged(nameof(FlattenForms));
 
         UpdateCurrentFlags();
         OnPropertyChanged(nameof(HasDocument));
@@ -395,9 +428,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         FlushEdits?.Invoke();
-        var folder = _document.FilePath is { } current ? Path.GetDirectoryName(current)
-            : Path.GetDirectoryName(_document.Sources.FirstOrDefault()?.Path) ?? App.Settings.LastFolder;
-        var name = _document.FilePath is { } file ? Path.GetFileName(file) : $"Combined_{DateTime.Now:yyyy-MM-dd_HHmmss}.pdf";
+        var folder = OutputFolder();
+        var name = _document.FilePath is { } file ? Path.GetFileName(file) : UnsavedName() ?? $"Combined_{DateTime.Now:yyyy-MM-dd_HHmmss}.pdf";
         var target = _dialogs.AskSavePath(folder, name);
         return target is null ? Task.FromResult(false) : SaveToAsync(target);
     }
@@ -496,10 +528,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private string? OutputFolder() =>
         _document.FilePath is { } current ? Path.GetDirectoryName(current)
-            : Path.GetDirectoryName(_document.Sources.FirstOrDefault()?.Path) ?? App.Settings.LastFolder;
+            : Path.GetDirectoryName(_document.Sources.FirstOrDefault(s => s.Kind != SourceKind.Blank)?.Path) ?? App.Settings.LastFolder;
 
     private string OutputBaseName() =>
-        _document.FilePath is { } path ? Path.GetFileNameWithoutExtension(path) : "Combined";
+        Path.GetFileNameWithoutExtension(_document.FilePath ?? UnsavedName() ?? "Combined");
 
     /// <summary>Saves new files from snapshots of the document (extract / split); shows the first error.</summary>
     private async Task<bool> ExportAsync(IReadOnlyList<(DocumentState State, string Path)> files)
@@ -861,6 +893,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (overlay is not null)
         {
             overlay.IsSelected = true;
+            SelectImage(null);
         }
 
         SelectedOverlay = overlay;
@@ -947,6 +980,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Tool = ToolMode.None;
         FlushEdits?.Invoke();
         SelectOverlay(null);
+        SelectImage(null);
     }
 
     public void Dispose() => _document.Dispose();
