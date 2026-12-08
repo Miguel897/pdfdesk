@@ -21,6 +21,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # PdfDesk.exe embeds THIRD-PARTY-NOTICES.txt: the PDFium section must match the PDFium version in
+      # Directory.Packages.props (each PDFium release can add bundled components).
+      - name: Check third-party notices
+        shell: pwsh
+        run: ./tools/Update-ThirdPartyNotices.ps1 -Check
+
       # CI=true makes restore use the committed packages.lock.json files (locked mode).
       - name: Test
         run: dotnet test PdfDesk.slnx -c Release
