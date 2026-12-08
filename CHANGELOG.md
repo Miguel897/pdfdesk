@@ -10,6 +10,22 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+### Changed
+
+- Saving now uses PDFium, the engine PdfDesk already uses to show PDFs, instead of PDFsharp. PDFsharp
+  6.5 and later is no longer MIT-licensed, and one engine for viewing and saving means what you see is
+  what gets saved.
+- Filled-in form fields keep the look PDFium draws for them instead of asking every viewer to redraw
+  them, so they look the same in PdfDesk, Chrome and Edge. Field borders thinner than 1 pt
+  are drawn without a border.
+- Flattened text uses the standard Helvetica font when every character fits its character set (á, ñ,
+  €, …), so the saved file stays small; other text (Ω, Č, →, …) embeds Arial as before.
+- Text annotations keep their text, colour and size for other viewers to edit, and their look is
+  drawn from Arial's outlines, so they appear the same in every viewer.
+- An encrypted PDF saved on its own keeps its form fields, bookmarks and metadata (it is still saved
+  without the password).
+- Files that PDFsharp could not read but PdfDesk could show can now be saved.
+
 ### Fixed
 
 - **About › Third-party notices** now lists the components bundled with the current PDFium build

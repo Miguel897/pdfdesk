@@ -18,4 +18,4 @@ possible, a sample PDF that triggers the problem.
 
 This is a hobby project maintained in spare time. I aim to acknowledge reports within a week and to
 publish a fixed release as soon as practical. Fixes for vulnerabilities in bundled components (PDFium,
-PDFsharp, .NET) arrive through dependency updates.
+.NET) arrive through dependency updates.

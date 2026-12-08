@@ -12,14 +12,14 @@ public readonly record struct PdfBox(double X0, double Y0, double X1, double Y1)
 }
 
 /// <summary>
-/// Converts between three coordinate frames of one source page:
+/// Converts between two coordinate frames of one source page:
 /// <list type="bullet">
 /// <item><b>Base frame</b>: what PDFium renders at rotate=0 (crop box, page <c>/Rotate</c> applied), top-left origin, y down.</item>
 /// <item><b>User space</b>: raw PDF coordinates, bottom-left origin, y up, no rotation.</item>
-/// <item><b>Graphics frame</b>: PDFsharp <c>XGraphics</c> on the page: y down, no rotation.</item>
 /// </list>
+/// <see cref="CropBox"/> is the visible area: the crop box clipped to the media box.
 /// </summary>
-public sealed record PageGeometry(int PageRotation, PdfBox CropBox, PdfBox MediaBox)
+public sealed record PageGeometry(int PageRotation, PdfBox CropBox)
 {
     /// <summary>Page <c>/Rotate</c> in clockwise quarter turns (0–3).</summary>
     public int Quarters => ((PageRotation / 90 % 4) + 4) % 4;
@@ -29,7 +29,7 @@ public sealed record PageGeometry(int PageRotation, PdfBox CropBox, PdfBox Media
     public double BaseHeight => Quarters % 2 == 0 ? CropBox.Height : CropBox.Width;
 
     public static PageGeometry Simple(double width, double height) =>
-        new(0, new PdfBox(0, 0, width, height), new PdfBox(0, 0, width, height));
+        new(0, new PdfBox(0, 0, width, height));
 
     public (double X, double Y) BaseToUser(double bx, double by)
     {
@@ -55,11 +55,22 @@ public sealed record PageGeometry(int PageRotation, PdfBox CropBox, PdfBox Media
         };
     }
 
-    /// <remarks>PDFsharp puts the graphics origin at user (0, media height), ignoring the media box offset (verified by tests).</remarks>
-    public (double X, double Y) UserToGraphics(double ux, double uy) => (ux, MediaBox.Height - uy);
-
-    /// <summary>Clockwise angle in the graphics frame of a direction given in the base frame.</summary>
-    public double BaseAngleToGraphics(int baseQuarters) => (((baseQuarters - Quarters) % 4) + 4) % 4 * 90;
+    /// <summary>
+    /// Affine map from a box's own frame (origin at its top-left corner, x right, y <b>up</b>, as PDF
+    /// text is laid out) to user space, for a box placed at base point (<paramref name="bx"/>,
+    /// <paramref name="by"/>) and turned clockwise by <paramref name="quarters"/> in the base frame.
+    /// Returned as a PDF matrix [a b c d e f].
+    /// </summary>
+    public (double A, double B, double C, double D, double E, double F) BoxToUser(double bx, double by, int quarters)
+    {
+        var angle = quarters * Math.PI / 2;
+        var (cos, sin) = (Math.Round(Math.Cos(angle)), Math.Round(Math.Sin(angle)));
+        (double X, double Y) Map(double lx, double ly) => BaseToUser(bx + (lx * cos) - (ly * sin), by + (lx * sin) + (ly * cos));
+        var origin = Map(0, 0);
+        var right = Map(1, 0);
+        var down = Map(0, 1);
+        return (right.X - origin.X, right.Y - origin.Y, origin.X - down.X, origin.Y - down.Y, origin.X, origin.Y);
+    }
 
     /// <summary>Axis-aligned user-space box of a base-frame rectangle rotated around its top-left corner.</summary>
     public PdfBox RotatedBaseRectToUser(double bx, double by, double width, double height, int quarters)
