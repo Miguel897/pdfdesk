@@ -86,6 +86,44 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- Image placed on the page (base-frame points, rotated around its top-left corner). -->
+        <DataTemplate DataType="{x:Type vm:ImageOverlayViewModel}">
+            <Grid Width="{Binding Width}" Height="{Binding Height}" RenderTransformOrigin="0,0">
+                <Grid.RenderTransform>
+                    <RotateTransform Angle="{Binding Angle}" />
+                </Grid.RenderTransform>
+                <Image Source="{Binding Source}" Stretch="Fill" Cursor="SizeAll" RenderOptions.BitmapScalingMode="HighQuality"
+                       MouseLeftButtonDown="Image_MouseLeftButtonDown" MouseMove="Image_MouseMove" MouseLeftButtonUp="Image_MouseLeftButtonUp"
+                       ToolTip="Drag to move · Del removes it" AutomationProperties.Name="Image on page" />
+                <Rectangle x:Name="Frame" Margin="-1" Stroke="Transparent" StrokeThickness="0.75" StrokeDashArray="3 2" IsHitTestVisible="False" />
+                <Border x:Name="Resize" Width="8" Height="8" Margin="0,0,-4,-4" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Background="{StaticResource AccentBrush}" Cursor="SizeNWSE" Visibility="Collapsed" ToolTip="Drag to resize"
+                        MouseLeftButtonDown="ImageResize_MouseLeftButtonDown" MouseMove="ImageResize_MouseMove" MouseLeftButtonUp="Image_MouseLeftButtonUp" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                    <Setter TargetName="Resize" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Link area: hand cursor and tooltip; a click follows it. -->
+        <DataTemplate DataType="{x:Type vm:LinkViewModel}">
+            <Border Width="{Binding Width}" Height="{Binding Height}" Background="Transparent" Cursor="Hand" ToolTip="{Binding ToolTip}"
+                    MouseLeftButtonDown="Link_MouseLeftButtonDown" />
+        </DataTemplate>
+
+        <!-- Search hit. -->
+        <DataTemplate DataType="{x:Type vm:HighlightViewModel}">
+            <Rectangle x:Name="Mark" Width="{Binding Width}" Height="{Binding Height}" Fill="#66FFD400" />
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="Mark" Property="Fill" Value="#99FF8C00" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <ItemsPanelTemplate x:Key="CanvasPanel">
             <Canvas />
         </ItemsPanelTemplate>
@@ -124,6 +162,11 @@
                               ToolTip="Text: click on a page and type. Drawn into the page when saved (T)" AutomationProperties.Name="Text tool" />
                 <ToggleButton Style="{StaticResource ToolBarToggle}" Content="&#xE70F;" Tag="Editable text" IsChecked="{Binding IsEditableTextTool}" IsEnabled="{Binding HasDocument}"
                               ToolTip="Editable text: saved as an annotation other PDF apps can still edit (Shift+T)" AutomationProperties.Name="Editable text tool" />
+                <Button Style="{StaticResource ToolBarButton}" Content="&#xE8B9;" Command="{Binding AddImageCommand}" IsEnabled="{Binding HasDocument}"
+                        ToolTip="Add an image to the current page, e.g. a scanned signature" AutomationProperties.Name="Add image" />
+                <Button Style="{StaticResource ToolBarButton}" Content="&#xE711;" Command="{Binding DeleteImageCommand}" IsEnabled="{Binding HasSelectedImage}"
+                        Visibility="{Binding HasSelectedImage, Converter={StaticResource BoolToVisibility}}"
+                        ToolTip="Remove the selected image (Del)" AutomationProperties.Name="Remove image" />
 
                 <!-- Style of the selected / next text box -->
                 <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
@@ -147,6 +190,8 @@
                     </StackPanel>
                 </StackPanel>
                 <Rectangle Style="{StaticResource Separator}" />
+                <Button Style="{StaticResource ToolBarButton}" Content="&#xE721;" Command="{Binding OpenSearchCommand}" IsEnabled="{Binding HasDocument}"
+                        ToolTip="Find text (Ctrl+F)" AutomationProperties.Name="Find" Click="Find_Click" />
                 <Menu Background="Transparent" VerticalAlignment="Center">
                     <MenuItem ToolTip="More" AutomationProperties.Name="More" Padding="8,4">
                         <MenuItem.Header>
@@ -158,6 +203,17 @@
                                   ToolTip="Saves the selected pages (or the current page) as a new file. The open document does not change." />
                         <MenuItem Header="Split into one PDF per page…" Command="{Binding SplitPagesCommand}" IsEnabled="{Binding HasDocument}"
                                   ToolTip="Saves every page as its own file in a folder you choose. The open document does not change." />
+                        <MenuItem Header="Export pages as images…" Command="{Binding ExportImagesCommand}" IsEnabled="{Binding HasDocument}"
+                                  ToolTip="Saves the selected pages (or the current page) as PNG or JPG images at 150 dpi." />
+                        <Separator />
+                        <MenuItem Header="Insert blank page" Command="{Binding InsertBlankPageCommand}" IsEnabled="{Binding HasDocument}"
+                                  ToolTip="Inserts an empty page, the size of the current one, after the selection." />
+                        <MenuItem Header="Add page numbers…" Command="{Binding AddPageNumbersCommand}" IsEnabled="{Binding HasDocument}" />
+                        <MenuItem Header="Add image or signature…" Command="{Binding AddImageCommand}" IsEnabled="{Binding HasDocument}" />
+                        <Separator />
+                        <MenuItem Header="Document properties…" Command="{Binding EditPropertiesCommand}" IsEnabled="{Binding HasDocument}" />
+                        <MenuItem Header="Flatten form fields when saving" IsCheckable="True" IsChecked="{Binding FlattenForms}" IsEnabled="{Binding HasDocument}"
+                                  ToolTip="Turns form fields and comments into plain page content in the saved file, so they can no longer be changed." />
                         <Separator />
                         <MenuItem Header="Open in default app" Command="{Binding OpenInDefaultAppCommand}" IsEnabled="{Binding HasDocument}" />
                         <MenuItem Header="Show in folder" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasDocument}" />
@@ -205,6 +261,8 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
+            <TabControl x:Name="SideTabs" Background="{StaticResource ChromeBrush}" BorderThickness="0" Padding="0">
+            <TabItem Header="Pages" AutomationProperties.Name="Pages tab">
             <!-- Thumbnails: click to go to a page, drag to reorder, drop PDFs to insert. -->
             <ListBox x:Name="Thumbs" ItemsSource="{Binding Pages}" SelectionMode="Extended" AllowDrop="True"
                      Background="{StaticResource ChromeBrush}" BorderThickness="0"
@@ -265,11 +323,51 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            </TabItem>
+            <TabItem x:Name="BookmarksTab" Header="Bookmarks" AutomationProperties.Name="Bookmarks tab"
+                     Visibility="{Binding HasBookmarks, Converter={StaticResource BoolToVisibility}}">
+                <TreeView x:Name="BookmarkTree" ItemsSource="{Binding Bookmarks}" Background="{StaticResource ChromeBrush}" BorderThickness="0"
+                          SelectedItemChanged="Bookmarks_SelectedItemChanged" AutomationProperties.Name="Bookmarks">
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                            <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.ItemTemplate>
+                        <HierarchicalDataTemplate DataType="{x:Type vm:BookmarkViewModel}" ItemsSource="{Binding Children}">
+                            <TextBlock x:Name="Label" Text="{Binding Title}" ToolTip="{Binding ToolTip}" TextTrimming="CharacterEllipsis" Padding="0,2" />
+                            <HierarchicalDataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding PageNumber}" Value="{x:Null}">
+                                    <Setter TargetName="Label" Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+                                </DataTrigger>
+                            </HierarchicalDataTemplate.Triggers>
+                        </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </TabItem>
+            </TabControl>
 
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{StaticResource BorderBrush}" Focusable="False" />
 
+            <DockPanel Grid.Column="2">
+            <!-- Find bar (Ctrl+F) -->
+            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,4"
+                    Background="{StaticResource ChromeBrush}" Visibility="{Binding IsSearchOpen, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBox x:Name="SearchBox" Width="240" Padding="3,2" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewKeyDown="SearchBox_PreviewKeyDown" AutomationProperties.Name="Find text" />
+                    <Button Style="{StaticResource ToolBarButton}" Content="&#xE70E;" Command="{Binding PreviousMatchCommand}" ToolTip="Previous (Shift+Enter, Shift+F3)" AutomationProperties.Name="Previous match" />
+                    <Button Style="{StaticResource ToolBarButton}" Content="&#xE70D;" Command="{Binding NextMatchCommand}" ToolTip="Next (Enter, F3)" AutomationProperties.Name="Next match" />
+                    <CheckBox Content="Match case" IsChecked="{Binding SearchMatchCase}" VerticalAlignment="Center" Margin="8,0" Focusable="False" />
+                    <TextBlock Text="{Binding SearchStatus}" VerticalAlignment="Center" Margin="8,0" Foreground="{StaticResource SubtleTextBrush}"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button Style="{StaticResource ToolBarButton}" Content="&#xE711;" Command="{Binding CloseSearchCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close find" Click="CloseSearch_Click" />
+                </StackPanel>
+            </Border>
             <!-- Viewer: continuous pages, rendered only when near the viewport. -->
-            <ScrollViewer x:Name="Viewer" Grid.Column="2" Background="{StaticResource ViewerBrush}" Focusable="True" FocusVisualStyle="{x:Null}"
+            <ScrollViewer x:Name="Viewer" Background="{StaticResource ViewerBrush}" Focusable="True" FocusVisualStyle="{x:Null}"
                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           ScrollChanged="Viewer_ScrollChanged" SizeChanged="Viewer_SizeChanged" PreviewMouseWheel="Viewer_PreviewMouseWheel"
                           AutomationProperties.Name="Document">
@@ -286,6 +384,12 @@
                                         </TransformGroup>
                                     </Grid.LayoutTransform>
                                     <Image Source="{Binding Image}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <ItemsControl ItemsSource="{Binding Highlights}" ItemsPanel="{StaticResource CanvasPanel}" ItemContainerStyle="{StaticResource CanvasItem}"
+                                                  Focusable="False" IsHitTestVisible="False" />
+                                    <ItemsControl ItemsSource="{Binding Links}" ItemsPanel="{StaticResource CanvasPanel}" ItemContainerStyle="{StaticResource CanvasItem}"
+                                                  Focusable="False" IsHitTestVisible="{Binding LinksActive}" />
+                                    <ItemsControl ItemsSource="{Binding Images}" ItemsPanel="{StaticResource CanvasPanel}" ItemContainerStyle="{StaticResource CanvasItem}"
+                                                  Focusable="False" />
                                     <ItemsControl ItemsSource="{Binding Fields}" ItemsPanel="{StaticResource CanvasPanel}" ItemContainerStyle="{StaticResource CanvasItem}"
                                                   Focusable="False" />
                                     <ItemsControl ItemsSource="{Binding Overlays}" ItemsPanel="{StaticResource CanvasPanel}" ItemContainerStyle="{StaticResource CanvasItem}"
@@ -296,6 +400,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+            </DockPanel>
 
             <!-- Empty state -->
             <Border Grid.Column="0" Grid.ColumnSpan="3" Background="{StaticResource ViewerBrush}" x:Name="EmptyState">
@@ -310,9 +415,9 @@
                 </Border.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
                     <TextBlock Text="&#xEA90;" FontFamily="{StaticResource IconFont}" FontSize="48" HorizontalAlignment="Center" Foreground="{StaticResource SubtleTextBrush}" />
-                    <TextBlock Text="Drop PDF files here" FontSize="20" HorizontalAlignment="Center" Margin="0,12,0,16" />
+                    <TextBlock Text="Drop PDF or image files here" FontSize="20" HorizontalAlignment="Center" Margin="0,12,0,16" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Content="Open PDF…" Padding="16,6" Margin="0,0,8,0" Command="{Binding OpenCommand}" />
+                        <Button Content="Open…" Padding="16,6" Margin="0,0,8,0" Command="{Binding OpenCommand}" />
                         <Button Content="Combine files…" Padding="16,6" Command="{Binding CombineCommand}" />
                     </StackPanel>
                     <TextBlock Text="Recent" Margin="0,24,0,4" Foreground="{StaticResource SubtleTextBrush}">

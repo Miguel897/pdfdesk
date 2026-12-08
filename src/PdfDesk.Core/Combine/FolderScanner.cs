@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using PdfDesk.Core.Images;
 using PdfDesk.Core.Pdfium;
 
 namespace PdfDesk.Core.Combine;
@@ -10,7 +11,7 @@ public enum CombineSort
     Manual,
 }
 
-/// <summary>A PDF found in the folder. <see cref="Problem"/> is set when it cannot be combined.</summary>
+/// <summary>A PDF or image found in the folder. <see cref="Problem"/> is set when it cannot be combined.</summary>
 public sealed record CombineCandidate(string Path, long Size, DateTime Modified, int PageCount, string? Problem)
 {
     public string FileName => System.IO.Path.GetFileName(Path);
@@ -18,15 +19,14 @@ public sealed record CombineCandidate(string Path, long Size, DateTime Modified,
 
 public static class FolderScanner
 {
-    /// <summary>Lists the PDFs of a folder (optionally with subfolders) and reads their page counts.</summary>
+    /// <summary>Lists the PDFs and images of a folder (optionally with subfolders) and reads their page counts.</summary>
     public static async Task<IReadOnlyList<CombineCandidate>> ScanAsync(string folder, bool includeSubfolders, CancellationToken cancel = default)
     {
-        var files = await Task.Run(() => Directory.EnumerateFiles(folder, "*.pdf", new EnumerationOptions
+        var files = await Task.Run(() => Directory.EnumerateFiles(folder, "*", new EnumerationOptions
         {
             RecurseSubdirectories = includeSubfolders,
             IgnoreInaccessible = true,
-            MatchCasing = MatchCasing.CaseInsensitive,
-        }).ToList(), cancel);
+        }).Where(f => string.Equals(Path.GetExtension(f), ".pdf", StringComparison.OrdinalIgnoreCase) || ImageFile.IsImagePath(f)).ToList(), cancel);
 
         var result = new List<CombineCandidate>(files.Count);
         foreach (var path in files)
@@ -44,6 +44,12 @@ public static class FolderScanner
         try
         {
             var bytes = await File.ReadAllBytesAsync(path);
+            if (ImageFile.IsImagePath(path))
+            {
+                await Task.Run(() => ImageFile.FromBytes(Path.GetFileName(path), bytes));
+                return new CombineCandidate(path, info.Length, info.LastWriteTime, 1, null);
+            }
+
             using var document = await PdfiumDocument.OpenAsync(bytes);
             return new CombineCandidate(path, info.Length, info.LastWriteTime, document.PageCount, null);
         }
@@ -51,6 +57,10 @@ public static class FolderScanner
         {
             return new CombineCandidate(path, info.Length, info.LastWriteTime, 0,
                 ex.Error == PdfOpenError.PasswordRequired ? "password protected" : "damaged or not a PDF");
+        }
+        catch (NotSupportedException)
+        {
+            return new CombineCandidate(path, info.Length, info.LastWriteTime, 0, "not a readable image");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

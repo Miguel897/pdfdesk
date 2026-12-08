@@ -1,6 +1,6 @@
 # PdfDesk
 
-A small, fast Windows app for everyday PDF chores: view, reorder, combine, and fill in forms.
+A small, fast Windows app for everyday PDF chores: view, search, reorder, combine, fill in forms and sign.
 Nothing leaves your PC, and nothing is written until you click **Save**.
 
 [![CI](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml)
@@ -10,15 +10,17 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
 
 ![PdfDesk showing a report with page thumbnails](docs/images/viewer.png)
 
-- **View** PDFs with smooth continuous scrolling, zoom and thumbnails.
+- **View** PDFs with smooth continuous scrolling, zoom and thumbnails; **find text** (Ctrl+F); jump through **bookmarks** and follow **links**.
 - **Reorder** pages by dragging thumbnails (multi-select with Ctrl/Shift), **rotate** and **delete** pages, with undo/redo.
-- **Combine** the PDFs of a folder: tick files, sort by name (`2` before `10`), date or by hand, then fine-tune page by page before saving.
-- **Insert** pages from other PDFs by dropping files onto the thumbnail strip.
-- **Extract** selected pages to a new PDF, or **split** a document into one PDF per page (⋯ menu).
+- **Combine** the PDFs and images of a folder: tick files, sort by name (`2` before `10`), date or by hand, then fine-tune page by page before saving.
+- **Insert** pages from other PDFs or **images** (JPG, PNG…: one page each, photos kept as they are) by dropping files onto the thumbnail strip, or insert a **blank page**.
+- **Extract** selected pages to a new PDF, **split** a document into one PDF per page, or **export pages as PNG/JPG images** (⋯ menu).
+- **Add page numbers** ("Page 1 of 12", any corner) and edit the **document properties** (title, author…).
 - **Fill in forms**:
   - **Text** draws typed text into the page (looks the same in every viewer).
   - **Editable text** saves it as a standard annotation that Acrobat, Edge, etc. can still move and edit.
-  - Fillable PDFs: text fields and checkboxes are highlighted and can be typed into or ticked.
+  - **Image** places a picture on the page, e.g. a scanned signature (transparent PNGs stay transparent); drag to move, corner to resize.
+  - Fillable PDFs: text fields and checkboxes are highlighted and can be typed into or ticked. Optionally **flatten** them when saving so they can no longer be changed.
 - Opens password-protected PDFs (asks for the password).
 
 | Fill in forms | Combine the PDFs of a folder |

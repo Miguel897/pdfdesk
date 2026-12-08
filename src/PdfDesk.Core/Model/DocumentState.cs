@@ -27,6 +27,26 @@ public sealed record TextOverlay(
     double FontSize,
     string Color);
 
+/// <summary>
+/// An image (e.g. a scanned signature) placed on a page. Like <see cref="TextOverlay"/>, (X, Y) is the
+/// top-left corner in the base frame and <paramref name="Rotation"/> turns the image clockwise around
+/// it; <paramref name="Width"/>/<paramref name="Height"/> are the unrotated size in points.
+/// </summary>
+public sealed record ImageOverlay(
+    Guid Id,
+    double X,
+    double Y,
+    double Width,
+    double Height,
+    int Rotation,
+    Images.ImageFile Image);
+
+/// <summary>Document information; empty strings mean "not set".</summary>
+public sealed record DocumentInfo(string Title, string Author, string Subject, string Keywords)
+{
+    public static DocumentInfo Empty { get; } = new("", "", "", "");
+}
+
 /// <summary>One page of the working document: a reference to a source page plus edits.</summary>
 public sealed record PageItem(
     Guid Id,
@@ -35,6 +55,8 @@ public sealed record PageItem(
     int Rotation,
     ImmutableList<TextOverlay> Overlays)
 {
+    public ImmutableList<ImageOverlay> Images { get; init; } = [];
+
     public static PageItem Create(int sourceId, int pageIndex) =>
         new(Guid.NewGuid(), sourceId, pageIndex, 0, []);
 }
@@ -50,5 +72,11 @@ public sealed record DocumentState(
     ImmutableList<PageItem> Pages,
     ImmutableDictionary<FieldKey, string> FormValues)
 {
+    /// <summary>Document information to save; null keeps what the file has.</summary>
+    public DocumentInfo? Info { get; init; }
+
+    /// <summary>Turn form fields and annotations of the sources into plain page content when saving.</summary>
+    public bool FlattenForms { get; init; }
+
     public static DocumentState Empty { get; } = new([], ImmutableDictionary<FieldKey, string>.Empty);
 }

@@ -18,6 +18,11 @@ public sealed class AppSettings
 
     public string? LastFolder { get; set; }
 
+    /// <summary>Folder of the last image placed on a page (signatures are usually kept together).</summary>
+    public string? LastImageFolder { get; set; }
+
+    public PageNumberSettings PageNumbers { get; set; } = new();
+
     public List<string> RecentFiles { get; set; } = [];
 
     public double DefaultFontSize { get; set; } = 11;
@@ -37,6 +42,13 @@ public sealed class AppSettings
             RecentFiles.RemoveRange(MaxRecentFiles, RecentFiles.Count - MaxRecentFiles);
         }
     }
+}
+
+public sealed class PageNumberSettings
+{
+    public string Position { get; set; } = "BottomCenter";
+
+    public string Format { get; set; } = "{n}";
 }
 
 /// <summary>Reads and writes <c>%APPDATA%\PdfDesk\settings.json</c>.</summary>

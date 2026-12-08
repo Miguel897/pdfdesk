@@ -1,0 +1,40 @@
+<Window x:Class="PdfDesk.App.Views.PageNumbersWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add page numbers" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource ChromeBrush}">
+    <StackPanel Margin="20" Width="340">
+        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}"
+                   Text="Adds a text box with the number to every page. You can move, edit or delete each one afterwards." />
+        <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Position" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <ComboBox x:Name="Position" Grid.Column="1" Margin="0,3" DisplayMemberPath="Value" SelectedValuePath="Key"
+                      AutomationProperties.Name="Position" />
+            <TextBlock Grid.Row="1" Text="Text" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <ComboBox x:Name="Format" Grid.Row="1" Grid.Column="1" Margin="0,3" IsEditable="True"
+                      ToolTip="{}{n} is the page number, {N} the last number" AutomationProperties.Name="Text" />
+            <TextBlock Grid.Row="2" Text="Start at" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <TextBox x:Name="Start" Grid.Row="2" Grid.Column="1" Margin="0,3" Padding="3,2" Width="60" HorizontalAlignment="Left"
+                     AutomationProperties.Name="Start at" />
+            <TextBlock Grid.Row="3" Text="Font size" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <ComboBox x:Name="Size" Grid.Row="3" Grid.Column="1" Margin="0,3" Width="60" HorizontalAlignment="Left"
+                      AutomationProperties.Name="Font size" />
+        </Grid>
+        <TextBlock x:Name="Preview" Margin="0,10,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+        <TextBlock x:Name="Error" Margin="0,6,0,0" Foreground="#B00020" Visibility="Collapsed" Text="Enter a whole number to start at." />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" IsCancel="True" Padding="16,4" Margin="0,0,8,0" />
+            <Button Content="Add" IsDefault="True" Padding="16,4" Click="Ok_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

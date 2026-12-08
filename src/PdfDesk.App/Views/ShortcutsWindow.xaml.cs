@@ -17,7 +17,7 @@ public partial class ShortcutsWindow : Window
     [
         new("File",
         [
-            new(["Ctrl+O"], "Open a PDF (or drop it on the window)"),
+            new(["Ctrl+O"], "Open a PDF or image (or drop it on the window)"),
             new(["Ctrl+S"], "Save"),
             new(["Ctrl+Shift+S"], "Save as a copy"),
         ]),
@@ -29,13 +29,20 @@ public partial class ShortcutsWindow : Window
             new(["Ctrl+Click", "Shift+Click"], "Select several pages"),
             new(["Alt+↑", "Alt+↓"], "Move the selected pages up or down"),
             new(["Drag"], "Move pages by dragging their thumbnails"),
-            new(["Del"], "Delete the selected pages (or the selected text box)"),
+            new(["Del"], "Delete the selected pages (or the selected text box or image)"),
         ]),
         new("Text",
         [
             new(["T"], "Text tool: click on a page and type"),
             new(["Shift+T"], "Editable text tool"),
             new(["Esc"], "Finish typing / leave the tool"),
+        ]),
+        new("Find",
+        [
+            new(["Ctrl+F"], "Find text"),
+            new(["Enter", "F3"], "Next match"),
+            new(["Shift+Enter", "Shift+F3"], "Previous match"),
+            new(["Esc"], "Close the find bar"),
         ]),
         new("Navigation and zoom",
         [

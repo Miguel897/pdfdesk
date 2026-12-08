@@ -34,6 +34,14 @@ public sealed partial class PageViewModel : ObservableObject
         Fields = [.. source.FormFields
             .Where(f => f.PageIndex == item.PageIndex)
             .Select(f => new FieldViewModel(owner, new FieldKey(source.Id, f.Name), f))];
+        var geometry = source.Geometry[item.PageIndex];
+        Links = [.. source.Links
+            .Where(l => l.PageIndex == item.PageIndex)
+            .Select(l =>
+            {
+                var box = ToBase(geometry, l.Rect);
+                return new LinkViewModel(box.X0, box.Y0, box.Width, box.Height, l.TargetPageIndex, l.Uri);
+            })];
     }
 
     public Guid Id => Item.Id;
@@ -59,6 +67,15 @@ public sealed partial class PageViewModel : ObservableObject
     public ObservableCollection<OverlayViewModel> Overlays { get; } = [];
 
     public IReadOnlyList<FieldViewModel> Fields { get; }
+
+    public ObservableCollection<ImageOverlayViewModel> Images { get; } = [];
+
+    public IReadOnlyList<LinkViewModel> Links { get; }
+
+    public ObservableCollection<HighlightViewModel> Highlights { get; } = [];
+
+    /// <summary>Links react to clicks only while no text tool is active.</summary>
+    public bool LinksActive => _owner.Tool == ToolMode.None;
 
     [ObservableProperty]
     public partial int Number { get; set; }
@@ -88,6 +105,7 @@ public sealed partial class PageViewModel : ObservableObject
         }
 
         SyncOverlays(item.Overlays);
+        SyncImages(item.Images);
         foreach (var field in Fields)
         {
             field.Refresh(state);
@@ -182,6 +200,40 @@ public sealed partial class PageViewModel : ObservableObject
             else
             {
                 existing.Load(model);
+            }
+        }
+    }
+
+    /// <summary>A user-space rectangle of this page in the base frame.</summary>
+    public static PdfBox ToBase(PageGeometry geometry, PdfBox rect)
+    {
+        var (ax, ay) = geometry.UserToBase(rect.X0, rect.Y0);
+        var (bx, by) = geometry.UserToBase(rect.X1, rect.Y1);
+        return PdfBox.Normalized(ax, ay, bx, by);
+    }
+
+    public void NotifyToolChanged() => OnPropertyChanged(nameof(LinksActive));
+
+    private void SyncImages(IReadOnlyList<ImageOverlay> models)
+    {
+        var ids = models.Select(m => m.Id).ToHashSet();
+        for (var i = Images.Count - 1; i >= 0; i--)
+        {
+            if (!ids.Contains(Images[i].Id))
+            {
+                Images.RemoveAt(i);
+            }
+        }
+
+        foreach (var model in models)
+        {
+            if (Images.FirstOrDefault(o => o.Id == model.Id) is { } existing)
+            {
+                existing.Load(model);
+            }
+            else
+            {
+                Images.Add(new ImageOverlayViewModel(this, model));
             }
         }
     }

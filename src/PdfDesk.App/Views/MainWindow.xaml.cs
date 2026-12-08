@@ -9,6 +9,8 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using PdfDesk.App.Services;
 using PdfDesk.App.ViewModels;
+using PdfDesk.Core.Images;
+using PdfDesk.Core.Model;
 
 namespace PdfDesk.App.Views;
 
@@ -36,6 +38,11 @@ public partial class MainWindow : Window
     private Point _gripStart;
     private (double X, double Y) _gripOrigin;
 
+    // Image move / resize state.
+    private Point _imageStart;
+    private (double X, double Y, double Width, double Height) _imageOrigin;
+    private bool _imageChanged;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -43,6 +50,7 @@ public partial class MainWindow : Window
         DataContext = ViewModel;
         ViewModel.FlushEdits = FlushEdits;
         ViewModel.ScrollToPageRequested += (_, index) => ScrollToPage(index);
+        ViewModel.ScrollToPointRequested += (_, target) => ScrollToPoint(target.Page, target.X, target.Y);
         ViewModel.PagesReset += (_, _) => RestoreSelection();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
@@ -158,6 +166,13 @@ public partial class MainWindow : Window
             case nameof(MainViewModel.Tool):
                 Viewer.Cursor = ViewModel.Tool == ToolMode.None ? null : Cursors.IBeam;
                 break;
+            case nameof(MainViewModel.HasBookmarks):
+                if (!ViewModel.HasBookmarks)
+                {
+                    SideTabs.SelectedIndex = 0;
+                }
+
+                break;
         }
     }
 
@@ -197,6 +212,35 @@ public partial class MainWindow : Window
             if (PageTop(index) is { } top)
             {
                 Viewer.ScrollToVerticalOffset(top + 4);
+            }
+
+            ScheduleRendering();
+        });
+
+    /// <summary>Scrolls so a base-frame point of a page sits about a third down the viewport.</summary>
+    private void ScrollToPoint(int index, double x, double y) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (PageTop(index) is not { } top || ViewModel.Pages.ElementAtOrDefault(index) is not { } page)
+            {
+                return;
+            }
+
+            // Base frame -> as displayed after the user's rotation.
+            var (w, h) = (page.BaseWidth, page.BaseHeight);
+            var (dx, dy) = page.Item.Rotation switch
+            {
+                1 => (h - y, x),
+                2 => (w - x, h - y),
+                3 => (y, w - x),
+                _ => (x, y),
+            };
+            const double pageMargin = 13; // container margin + border
+            Viewer.ScrollToVerticalOffset(Math.Max(0, top + pageMargin + (dy * page.Scale) - (Viewer.ViewportHeight / 3)));
+            var left = (dx * page.Scale) - (Viewer.ViewportWidth / 2);
+            if (Viewer.ScrollableWidth > 0)
+            {
+                Viewer.ScrollToHorizontalOffset(Math.Clamp(left, 0, Viewer.ScrollableWidth));
             }
 
             ScheduleRendering();
@@ -310,6 +354,7 @@ public partial class MainWindow : Window
         }
 
         ViewModel.SetCurrentPageFromScroll(ViewModel.Pages.IndexOf(page));
+        ViewModel.SelectImage(null);
         if (ViewModel.Tool != ToolMode.None)
         {
             var position = e.GetPosition(root);
@@ -402,6 +447,118 @@ public partial class MainWindow : Window
             grip.ReleaseMouseCapture();
             ViewModel.CommitOverlay(overlay);
             e.Handled = true;
+        }
+    }
+
+    // ------------------------------------------------------------ images on pages, links, bookmarks, search bar
+
+    private void Image_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ImageOverlayViewModel image } element && FindPageRoot(element) is { } root)
+        {
+            FlushEdits();
+            ViewModel.SelectImage(image);
+            Viewer.Focus(); // so Del removes the image
+            _imageStart = e.GetPosition(root);
+            _imageOrigin = (image.X, image.Y, image.Width, image.Height);
+            _imageChanged = false;
+            element.CaptureMouse();
+            e.Handled = true;
+        }
+    }
+
+    private void Image_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { IsMouseCaptured: true, DataContext: ImageOverlayViewModel image } element && FindPageRoot(element) is { } root)
+        {
+            var delta = e.GetPosition(root) - _imageStart;
+            image.X = Math.Clamp(_imageOrigin.X + delta.X, 0, root.ActualWidth - 4);
+            image.Y = Math.Clamp(_imageOrigin.Y + delta.Y, 0, root.ActualHeight - 4);
+            _imageChanged = true;
+        }
+    }
+
+    private void ImageResize_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => Image_MouseLeftButtonDown(sender, e);
+
+    /// <summary>Resizes from the bottom-right corner, keeping the aspect ratio (along the image's own axes).</summary>
+    private void ImageResize_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { IsMouseCaptured: true, DataContext: ImageOverlayViewModel image } element && FindPageRoot(element) is { } root)
+        {
+            var delta = e.GetPosition(root) - _imageStart;
+            var (ux, uy) = image.Rotation switch
+            {
+                1 => (0.0, 1.0),
+                2 => (-1.0, 0.0),
+                3 => (0.0, -1.0),
+                _ => (1.0, 0.0),
+            };
+            var (vx, vy) = (-uy, ux); // the image's "down" axis
+            var ratio = _imageOrigin.Height / _imageOrigin.Width;
+            var grow = Math.Max((delta.X * ux) + (delta.Y * uy), ((delta.X * vx) + (delta.Y * vy)) / ratio);
+            var width = Math.Clamp(_imageOrigin.Width + grow, 8, 4 * Math.Max(root.ActualWidth, root.ActualHeight));
+            image.Width = width;
+            image.Height = width * ratio;
+            _imageChanged = true;
+        }
+    }
+
+    private void Image_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { IsMouseCaptured: true, DataContext: ImageOverlayViewModel image } element)
+        {
+            element.ReleaseMouseCapture();
+            if (_imageChanged)
+            {
+                ViewModel.CommitImage(image);
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    private void Link_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LinkViewModel link } element && FindPageRoot(element) is { DataContext: PageViewModel page })
+        {
+            e.Handled = true;
+            FlushEdits();
+            ViewModel.FollowLink(page, link);
+        }
+    }
+
+    private void Bookmarks_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is BookmarkViewModel bookmark)
+        {
+            ViewModel.GoToBookmark(bookmark);
+        }
+    }
+
+    private void Find_Click(object sender, RoutedEventArgs e) => FocusSearch();
+
+    private void CloseSearch_Click(object sender, RoutedEventArgs e) => Viewer.Focus();
+
+    private void FocusSearch() =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+        });
+
+    private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? ViewModel.PreviousMatchCommand : ViewModel.NextMatchCommand).Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                ViewModel.CloseSearchCommand.Execute(null);
+                Viewer.Focus();
+                e.Handled = true;
+                break;
         }
     }
 
@@ -538,9 +695,10 @@ public partial class MainWindow : Window
         return (lastIndex + 1, lastBottom);
     }
 
+    /// <summary>Dropped PDFs and images (each image becomes a page).</summary>
     private static IReadOnlyList<string> PdfFiles(IDataObject data) =>
         data.GetData(DataFormats.FileDrop) is string[] files
-            ? [.. files.Where(f => string.Equals(Path.GetExtension(f), ".pdf", StringComparison.OrdinalIgnoreCase))]
+            ? [.. files.Where(f => string.Equals(Path.GetExtension(f), ".pdf", StringComparison.OrdinalIgnoreCase) || ImageFile.IsImagePath(f))]
             : [];
 
     private void Thumbs_DragOver(object sender, DragEventArgs e)
@@ -692,6 +850,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ctrl && !shift && key == Key.F && vm.HasDocument)
+        {
+            vm.OpenSearchCommand.Execute(null);
+            FocusSearch();
+            e.Handled = true;
+            return;
+        }
+
+        if (key == Key.F3 && vm.IsSearchOpen)
+        {
+            (shift ? vm.PreviousMatchCommand : vm.NextMatchCommand).Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         // While typing, Ctrl+Z/Y and Ctrl+A belong to the text box.
         ICommand? command = (ctrl, shift, key) switch
         {
@@ -716,7 +889,8 @@ public partial class MainWindow : Window
             var alt = modifiers.HasFlag(ModifierKeys.Alt);
             command = (alt, shift, key) switch
             {
-                (false, false, Key.Delete) => vm.HasSelectedOverlay && Viewer.IsKeyboardFocused ? vm.DeleteOverlayCommand : vm.DeletePagesCommand,
+                (false, false, Key.Delete) => vm.HasSelectedImage && Viewer.IsKeyboardFocused ? vm.DeleteImageCommand
+                    : vm.HasSelectedOverlay && Viewer.IsKeyboardFocused ? vm.DeleteOverlayCommand : vm.DeletePagesCommand,
                 (true, false, Key.Up) => vm.MoveUpCommand,
                 (true, false, Key.Down) => vm.MoveDownCommand,
                 (false, _, Key.Escape) => vm.CancelToolCommand,

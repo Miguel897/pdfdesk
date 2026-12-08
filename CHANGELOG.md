@@ -10,7 +10,29 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+### Added
+
+- **Find text** (Ctrl+F): matches are highlighted on the pages; Enter/F3 and Shift+Enter/Shift+F3 move
+  between them.
+- **Bookmarks** tab next to the page thumbnails, and clickable **links** (pages of the same file; web
+  links ask before opening the browser).
+- **Images as pages**: open, drop, insert or combine JPG, PNG, BMP, GIF and TIFF files; each becomes a
+  page. Photos are kept as they are (no re-compression), turned upright from their EXIF orientation and
+  scaled to fit A4.
+- **Add image** to a page, e.g. a scanned signature: transparent PNGs stay transparent; drag to move,
+  drag the corner to resize, Del to remove.
+- **Insert blank page** (⋯ menu), the size of the current page.
+- **Add page numbers** (⋯ menu): position, text such as "Page {n} of {N}", first number and size. Each
+  number is a normal text box that can be moved, edited or deleted.
+- **Export pages as images** (⋯ menu): the selected pages or the current one as PNG or JPG at 150 dpi.
+- **Document properties** (⋯ menu): title, author, subject and keywords.
+- **Flatten form fields when saving** (⋯ menu): fields and comments become plain page content.
+
 ### Changed
+
+- Inserting pages from other files, or repeating a page, no longer drops the form fields, bookmarks
+  and document properties of the main file when saving: it is edited in place and only the added pages
+  are copied into it.
 
 - Saving now uses PDFium, the engine PdfDesk already uses to show PDFs, instead of PDFsharp. PDFsharp
   6.5 and later is no longer MIT-licensed, and one engine for viewing and saving means what you see is

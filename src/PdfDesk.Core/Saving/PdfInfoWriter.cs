@@ -9,7 +9,7 @@ namespace PdfDesk.Core.Saving;
 /// Sets document information keys on a PDF written by PDFium's FPDF_SaveAsCopy (PDFium has no API
 /// for it) as one incremental update (ISO 32000-1 §7.5.6): the changed /Info dictionary is appended
 /// with a new xref section and a trailer with /Prev. The bytes PDFium wrote are not touched. Keys
-/// already in /Info are kept unless replaced; without an /Info a new one is created.
+/// already in /Info are kept unless replaced (an empty value removes a key); without an /Info a new one is created.
 /// Supports what FPDF_SaveAsCopy writes: a classic xref table, objects not inside object streams.
 /// </summary>
 internal static partial class PdfInfoWriter
@@ -42,8 +42,9 @@ internal static partial class PdfInfoWriter
         var nextObject = size;
 
         // Document information.
-        var infoEntries = info.Where(kv => kv.Value.Length > 0)
-            .Select(kv => (kv.Key, DateKeys.Contains(kv.Key) ? AsciiHex(kv.Value) : TextHex(kv.Value))).ToList();
+        // An empty value removes the key.
+        var infoEntries = info
+            .Select(kv => (kv.Key, kv.Value.Length == 0 ? "" : DateKeys.Contains(kv.Key) ? AsciiHex(kv.Value) : TextHex(kv.Value))).ToList();
         var infoRef = RefRegex("Info").Match(trailer);
         int infoNumber;
         if (infoRef.Success && offsets.TryGetValue(int.Parse(infoRef.Groups[1].Value, CultureInfo.InvariantCulture), out var infoOffset))
@@ -172,7 +173,7 @@ internal static partial class PdfInfoWriter
         throw new InvalidDataException("Unbalanced dictionary.");
     }
 
-    /// <summary>Sets top-level keys of a dictionary: existing entries are replaced, new ones appended.</summary>
+    /// <summary>Sets top-level keys of a dictionary: existing entries are replaced, new ones appended, empty values removed.</summary>
     private static string SetKeys(string dict, IEnumerable<(string Key, string Value)> entries)
     {
         var body = dict[2..^2];
@@ -183,7 +184,10 @@ internal static partial class PdfInfoWriter
                 body = body[..keyStart] + body[valueEnd..];
             }
 
-            body = body.TrimEnd() + $" /{key} {value}";
+            if (value.Length > 0)
+            {
+                body = body.TrimEnd() + $" /{key} {value}";
+            }
         }
 
         return "<<" + body + " >>";

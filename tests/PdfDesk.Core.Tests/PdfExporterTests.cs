@@ -201,16 +201,18 @@ public sealed class PdfExporterTests : IDisposable
     [Fact]
     public async Task DocumentInfo_SetsCreator_AndKeepsTheFirstSourcesTitleWhenCombining()
     {
+        // b has more pages, so it is the base document; the title still comes from the first file.
         var a = TestPdfs.Numbered(_dir, "a.pdf", 1, title: "Quarterly report");
-        var b = TestPdfs.Numbered(_dir, "b.pdf", 1);
+        var b = TestPdfs.Numbered(_dir, "b.pdf", 2);
         using var doc = await OpenAsync(a, b);
         var output = Path.Combine(_dir, "combined.pdf");
         PdfExporter.Save(doc.Sources, doc.State, output);
 
         var text = File.ReadAllText(output, System.Text.Encoding.Latin1);
         Assert.Contains("/Creator " + TestPdfs.TextHex("PdfDesk"), text);
-        Assert.Contains("/Title " + TestPdfs.TextHex("Quarterly report"), text);
-        Assert.Equal(2, (await TestPdfs.PageSizesAsync(output)).Count);
+        using var reopened = await OpenAsync(output);
+        Assert.Equal("Quarterly report", reopened.Sources[0].Info.Title);
+        Assert.Equal(3, reopened.Sources[0].PageCount);
     }
 
     [Theory]

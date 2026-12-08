@@ -46,7 +46,7 @@ the user clicks **Save / Save As**. Source files are never modified implicitly.
 - Digital signatures (drawn signature image is a P2 candidate).
 - OCR, compression/optimization, PDF/A conversion.
 - Printing (use "Open in default app" instead — see Q8).
-- Combining images (JPG/PNG) into PDFs — next version (Q4).
+- ~~Combining images (JPG/PNG) into PDFs — next version (Q4).~~ Done: images open as one page each.
 - Complex form fields: combo/list boxes, radio groups, signature fields, JavaScript/calculated fields.
 - Password removal / encryption of output.
 - macOS / Linux.
@@ -249,14 +249,14 @@ TextOverlay { Id, Kind (Flattened | Annotation), X, Y, Rotation, Text, FontSize,
 Saving runs on the PDFium thread, on fresh copies of the sources loaded from their in-memory bytes.
 There are two paths:
 
-1. **In place:** all pages come from one source with no duplicates (the common "open, edit, save"
-   case). Pages are deleted (`FPDFPage_Delete`) and reordered in one `FPDF_MovePages` call. Form
-   fields, bookmarks and metadata survive. An encrypted source is saved with
-   `FPDF_REMOVE_SECURITY`, so the output is not encrypted.
-2. **Import:** pages from several sources, or duplicated pages, are imported into a new document
-   (`FPDF_ImportPagesByIndex`, one page at a time, encrypted sources included). Sources with
-   filled-in fields are filled first, so the values stay visible, but the fields are no longer
-   interactive (PDFium does not copy `/AcroForm`). The first page's source gives the `/Title`.
+The source with the most pages is the **base document** and is edited in place: its unused pages are
+deleted (`FPDFPage_Delete`), pages from other sources and repeated pages are imported into it
+(`FPDF_ImportPagesByIndex`, encrypted sources included), and one `FPDF_MovePages` puts everything in
+order. Its form fields, bookmarks and metadata survive; an encrypted base is saved with
+`FPDF_REMOVE_SECURITY`. Imported pages keep their filled-in look but their fields are no longer
+interactive (PDFium does not copy `/AcroForm`). If the first page comes from another file, its `/Title`
+names the document. Images and blank pages are one-page PDFs built in memory (`PdfPages`), so they
+take the same path.
 
 Form values are set the way a user typing in a viewer would: `FORM_SetFocusedAnnot`,
 `FORM_SelectAllText` + `FORM_ReplaceSelection` for text, `FORM_OnChar(' ')` for checkboxes that must
@@ -344,7 +344,7 @@ Mitigations:
 | Q1 | Rendering engine: own PDFium rendering vs. a WebView2 (Edge) viewer? | **PDFium** (own rendering). Required for click-to-place text and fast reorder. Adds ~5 MB and ~300 lines of interop. | **Decided** |
 | Q2 | Form filling scope for v1? | Flat text **P0**. AcroForm **P1, low-hanging fruit only**: text fields and checkboxes (F28). | **Decided** |
 | Q3 | One document per window, tabs, or single instance? | **One document per window, multiple windows allowed** (no single-instance mutex), so "Open with" on a second file just opens a new window. Tabs = P2. | **Decided** |
-| Q4 | Combine dialog: PDFs only, or images too? | PDFs only in v1; images next version (F21 → P2). | **Decided** |
+| Q4 | Combine dialog: PDFs only, or images too? | PDFs only in v1; images next version (F21 → P2). Images were added later: each becomes an in-memory one-page PDF (JPEG data kept as is), so the rest of the app treats it like a PDF page. | **Decided** |
 | Q5 | Typed text: flattened or editable annotation? | **Both**, as two toolbar buttons (F24, F27, F27a). | **Decided** |
 | Q6 | Allow "Save" to overwrite the original file? | Yes, with atomic replace. Save As makes a copy with a new name/path (F33–F34). | **Decided** |
 | Q7 | Register as Windows PDF handler / "Open with"? | Per-user HKCU registration button, no installer (F40). | **Decided** |

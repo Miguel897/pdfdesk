@@ -93,6 +93,29 @@ public static class PageOperations
             return index < 0 ? p : p with { Overlays = p.Overlays.RemoveAt(index) };
         });
 
+    public static DocumentState AddImage(DocumentState state, Guid pageId, ImageOverlay image) =>
+        UpdatePage(state, pageId, p => p with { Images = p.Images.Add(image) });
+
+    public static DocumentState UpdateImage(DocumentState state, Guid pageId, ImageOverlay image) =>
+        UpdatePage(state, pageId, p =>
+        {
+            var index = p.Images.FindIndex(o => o.Id == image.Id);
+            return index < 0 || p.Images[index] == image ? p : p with { Images = p.Images.SetItem(index, image) };
+        });
+
+    public static DocumentState RemoveImage(DocumentState state, Guid pageId, Guid imageId) =>
+        UpdatePage(state, pageId, p =>
+        {
+            var index = p.Images.FindIndex(o => o.Id == imageId);
+            return index < 0 ? p : p with { Images = p.Images.RemoveAt(index) };
+        });
+
+    public static DocumentState SetInfo(DocumentState state, DocumentInfo info) =>
+        state.Info == info ? state : state with { Info = info };
+
+    public static DocumentState SetFlattenForms(DocumentState state, bool flatten) =>
+        state.FlattenForms == flatten ? state : state with { FlattenForms = flatten };
+
     public static DocumentState SetFormValue(DocumentState state, FieldKey key, string value, string originalValue)
     {
         var current = state.FormValues.GetValueOrDefault(key, originalValue);

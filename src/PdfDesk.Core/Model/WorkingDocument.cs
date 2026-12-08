@@ -40,6 +40,14 @@ public sealed class WorkingDocument : IDisposable
         return [.. Enumerable.Range(0, source.PageCount).Select(i => PageItem.Create(source.Id, i))];
     }
 
+    /// <summary>Creates a blank page (size in points), not yet inserted into the document.</summary>
+    public async Task<PageItem> AddBlankPageAsync(double width, double height)
+    {
+        var source = await SourceFile.CreateBlankAsync(_nextSourceId++, width, height);
+        _sources.Add(source);
+        return PageItem.Create(source.Id, 0);
+    }
+
     /// <summary>
     /// Loads <paramref name="pages"/> as the initial, saved content (no undo entry).
     /// <paramref name="filePath"/> is null for new documents, which are dirty until saved.

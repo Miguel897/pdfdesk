@@ -9,18 +9,20 @@ public sealed class PdfSaveException(string message, Exception? inner = null) : 
 
 /// <summary>
 /// Builds the output PDF from the sources and a <see cref="DocumentState"/> with PDFium (PRD §7.4).
-/// <list type="bullet">
-/// <item>All pages from one source, no duplicates: the source is edited in place, so form fields,
-/// bookmarks and metadata survive. An encrypted source is saved without its encryption.</item>
-/// <item>Otherwise pages are imported into a new document. Form fields keep their filled-in look
-/// but are no longer interactive.</item>
-/// </list>
+/// The source with the most pages is edited in place, so its form fields, bookmarks and metadata
+/// survive (an encrypted one is saved without its encryption). Pages from other sources, and repeated
+/// pages, are imported into it: their form fields keep their filled-in look but are no longer interactive.
 /// The file is written to a temp file next to the target and then moved over it.
 /// </summary>
 public static class PdfExporter
 {
     /// <summary>Line height as a multiple of the font size (Arial's natural line spacing).</summary>
     public const double LineSpacing = 1.15;
+
+    /// <summary>Width in points of a single line of text as the app lays it out (Arial).</summary>
+    public static double MeasureText(string text, double fontSize) =>
+        PdfiumThread.Invoke(() => TextLayout.Measure(new TextOverlay(Guid.Empty, TextKind.Flattened, 0, 0, 0, text, fontSize, "#000000")).Width)
+            .GetAwaiter().GetResult();
 
     public static void Save(IReadOnlyList<SourceFile> sources, DocumentState state, string path)
     {
@@ -32,12 +34,9 @@ public static class PdfExporter
         var temp = path + ".pdfdesk-tmp";
         try
         {
-            var used = state.Pages.Select(p => p.SourceId).Distinct().Select(id => sources.First(s => s.Id == id)).ToList();
-            var inPlace = used.Count == 1 && state.Pages.Select(p => p.PageIndex).Distinct().Count() == state.Pages.Count;
-            using var output = PdfiumThread.Invoke(() => Build(sources, used, state, inPlace)).GetAwaiter().GetResult();
-            File.WriteAllBytes(temp, output.ToArray());
+            File.WriteAllBytes(temp, BuildCore(sources, state, out var inPlace));
             File.Move(temp, path, overwrite: true);
-            Log.Info($"Saved {path} ({state.Pages.Count} pages, {(inPlace ? "in place" : "imported")})");
+            Log.Info($"Saved {path} ({state.Pages.Count} pages, {(inPlace ? "in place" : "with imported pages")})");
         }
         catch (Exception ex)
         {
@@ -47,17 +46,80 @@ public static class PdfExporter
         }
     }
 
-    private static MemoryStream Build(IReadOnlyList<SourceFile> sources, List<SourceFile> used, DocumentState state, bool inPlace)
+    /// <summary>The PDF that <see cref="Save"/> would write, in memory (e.g. to render it as images).</summary>
+    public static byte[] Build(IReadOnlyList<SourceFile> sources, DocumentState state)
     {
-        var loaded = new Dictionary<int, (nint Data, nint Document)>();
-        nint output = 0;
+        if (state.Pages.Count == 0)
+        {
+            throw new PdfSaveException("The document has no pages.");
+        }
+
         try
         {
-            foreach (var source in used)
+            return BuildCore(sources, state, out _);
+        }
+        catch (Exception ex) when (ex is not PdfSaveException)
+        {
+            Log.Error("Building the PDF failed", ex);
+            throw new PdfSaveException(Describe(ex), ex);
+        }
+    }
+
+    private static byte[] BuildCore(IReadOnlyList<SourceFile> sources, DocumentState state, out bool inPlace)
+    {
+        // The base document is edited in place: its form fields, bookmarks and metadata survive. Pages of
+        // other sources (and duplicates) are imported into it.
+        var main = MainSource(sources, state);
+        inPlace = state.Pages.All(p => p.SourceId == main.Id) && state.Pages.Select(p => p.PageIndex).Distinct().Count() == state.Pages.Count;
+
+        // Decode stamped images here: WIC must not run on the PDFium thread.
+        foreach (var image in state.Pages.SelectMany(p => p.Images).Select(i => i.Image).Where(i => !i.IsJpeg).Distinct())
+        {
+            image.DecodeBgra();
+        }
+
+        using var output = PdfiumThread.Invoke(() => Build(sources, main, state)).GetAwaiter().GetResult();
+        return output.ToArray();
+    }
+
+    /// <summary>The source with the most pages in the document (the first one on a tie).</summary>
+    private static SourceFile MainSource(IReadOnlyList<SourceFile> sources, DocumentState state)
+    {
+        var id = state.Pages.GroupBy(p => p.SourceId)
+            .OrderByDescending(g => g.Select(p => p.PageIndex).Distinct().Count())
+            .ThenBy(g => state.Pages.FindIndex(p => p.SourceId == g.Key))
+            .First().Key;
+        return sources.First(s => s.Id == id);
+    }
+
+    private static MemoryStream Build(IReadOnlyList<SourceFile> sources, SourceFile main, DocumentState state)
+    {
+        var loaded = new Dictionary<int, (nint Data, nint Document)>();
+        (nint Data, nint Document) mainCopy = default; // second copy of the base document, for duplicated pages
+        try
+        {
+            foreach (var source in state.Pages.Select(p => p.SourceId).Distinct().Select(id => sources.First(s => s.Id == id)))
             {
                 loaded[source.Id] = PdfiumDocument.Load(source.Bytes, source.Password);
                 FillForm(loaded[source.Id].Document, source, state);
             }
+
+            var output = loaded[main.Id].Document;
+            Assemble(output, main, state, sources, sourceId =>
+            {
+                if (sourceId != main.Id)
+                {
+                    return loaded[sourceId].Document;
+                }
+
+                if (mainCopy.Document == 0)
+                {
+                    mainCopy = PdfiumDocument.Load(main.Bytes, main.Password);
+                    FillForm(mainCopy.Document, main, state);
+                }
+
+                return mainCopy.Document;
+            });
 
             var info = new Dictionary<string, string>
             {
@@ -66,30 +128,25 @@ public static class PdfExporter
                 ["ModDate"] = PdfInfoWriter.Date(DateTimeOffset.Now),
             };
 
-            if (inPlace)
+            // A combined document is named after its first file.
+            var first = state.Pages[0].SourceId;
+            if (first != main.Id)
             {
-                output = loaded[used[0].Id].Document; // closed with the other loaded documents
-                Rearrange(output, state.Pages.Select(p => p.PageIndex).ToList());
-            }
-            else
-            {
-                output = PdfiumNative.FPDF_CreateNewDocument();
-                for (var i = 0; i < state.Pages.Count; i++)
-                {
-                    var item = state.Pages[i];
-                    if (!PdfiumNative.FPDF_ImportPagesByIndex(output, loaded[item.SourceId].Document, [item.PageIndex], 1, i))
-                    {
-                        throw new PdfSaveException($"Page {item.PageIndex + 1} of {sources.First(s => s.Id == item.SourceId).FileName} could not be copied.");
-                    }
-                }
-
-                var title = PdfiumNative.GetString((b, n) => PdfiumNative.FPDF_GetMetaText(loaded[state.Pages[0].SourceId].Document, "Title", b, n));
+                var title = PdfiumNative.GetString((b, n) => PdfiumNative.FPDF_GetMetaText(loaded[first].Document, "Title", b, n));
                 if (title.Length > 0)
                 {
                     info["Title"] = title;
                 }
+            }
 
-                info["CreationDate"] = info["ModDate"];
+            if (state.Info is { } edited)
+            {
+                (info["Title"], info["Author"], info["Subject"], info["Keywords"]) = (edited.Title, edited.Author, edited.Subject, edited.Keywords);
+            }
+
+            if (state.FlattenForms)
+            {
+                FlattenPages(output);
             }
 
             for (var i = 0; i < state.Pages.Count; i++)
@@ -99,7 +156,7 @@ public static class PdfExporter
                 EditPage(output, i, geometry, item);
             }
 
-            var flags = PdfiumNative.SaveNoIncremental | (inPlace && used[0].IsEncrypted ? PdfiumNative.SaveRemoveSecurity : 0);
+            var flags = PdfiumNative.SaveNoIncremental | (main.IsEncrypted ? PdfiumNative.SaveRemoveSecurity : 0);
             var stream = new MemoryStream();
             if (!PdfiumNative.SaveTo(output, stream, flags))
             {
@@ -119,12 +176,7 @@ public static class PdfExporter
         }
         finally
         {
-            if (output != 0 && !inPlace)
-            {
-                PdfiumNative.FPDF_CloseDocument(output);
-            }
-
-            foreach (var (data, document) in loaded.Values)
+            foreach (var (data, document) in loaded.Values.Append(mainCopy).Where(d => d.Document != 0))
             {
                 PdfiumNative.FPDF_CloseDocument(document);
                 Marshal.FreeHGlobal(data);
@@ -132,27 +184,56 @@ public static class PdfExporter
         }
     }
 
-    /// <summary>Deletes the pages not in <paramref name="order"/> (original indices) and puts the rest in that order.</summary>
-    private static void Rearrange(nint document, List<int> order)
+    /// <summary>
+    /// Turns the base document into the pages of <paramref name="state"/>, in order: its unused pages
+    /// are deleted, pages from other sources (or repeated pages) are imported at the end, then everything
+    /// is put in order with one <c>FPDF_MovePages</c>.
+    /// </summary>
+    private static void Assemble(nint output, SourceFile main, DocumentState state, IReadOnlyList<SourceFile> sources, Func<int, nint> importFrom)
     {
-        var keep = order.ToHashSet();
-        var remaining = new List<int>();
-        for (var i = PdfiumNative.FPDF_GetPageCount(document) - 1; i >= 0; i--)
+        // The first use of each page of the base document keeps the original page.
+        var kept = new Dictionary<int, int>(); // original page index -> position in the document
+        for (var i = 0; i < state.Pages.Count; i++)
         {
-            if (keep.Contains(i))
+            if (state.Pages[i].SourceId == main.Id)
             {
-                remaining.Insert(0, i);
-            }
-            else
-            {
-                PdfiumNative.FPDFPage_Delete(document, i);
+                kept.TryAdd(state.Pages[i].PageIndex, i);
             }
         }
 
-        // remaining[k] = original index of the page now at k.
-        var wanted = order.Select(i => remaining.IndexOf(i)).ToArray();
+        var positions = new List<int>(); // positions[k] = document position of the page now at k
+        for (var i = PdfiumNative.FPDF_GetPageCount(output) - 1; i >= 0; i--)
+        {
+            if (kept.TryGetValue(i, out var position))
+            {
+                positions.Insert(0, position);
+            }
+            else
+            {
+                PdfiumNative.FPDFPage_Delete(output, i);
+            }
+        }
+
+        var keptPositions = kept.Values.ToHashSet();
+        for (var i = 0; i < state.Pages.Count; i++)
+        {
+            if (keptPositions.Contains(i))
+            {
+                continue;
+            }
+
+            var item = state.Pages[i];
+            if (!PdfiumNative.FPDF_ImportPagesByIndex(output, importFrom(item.SourceId), [item.PageIndex], 1, positions.Count))
+            {
+                throw new PdfSaveException($"Page {item.PageIndex + 1} of {sources.First(s => s.Id == item.SourceId).FileName} could not be copied.");
+            }
+
+            positions.Add(i);
+        }
+
+        var wanted = Enumerable.Range(0, positions.Count).Select(t => positions.IndexOf(t)).ToArray();
         if (!wanted.SequenceEqual(Enumerable.Range(0, wanted.Length))
-            && !PdfiumNative.FPDF_MovePages(document, wanted, (uint)wanted.Length, 0))
+            && !PdfiumNative.FPDF_MovePages(output, wanted, (uint)wanted.Length, 0))
         {
             throw new PdfSaveException("The pages could not be reordered.");
         }
@@ -203,8 +284,13 @@ public static class PdfExporter
         try
         {
             var flattened = item.Overlays.Where(o => o.Kind == TextKind.Flattened && o.Text.Length > 0).ToList();
-            if (flattened.Count > 0)
+            if (flattened.Count > 0 || item.Images.Count > 0)
             {
+                foreach (var image in item.Images)
+                {
+                    AddImage(document, page, geometry, image);
+                }
+
                 foreach (var overlay in flattened)
                 {
                     AddFlattened(document, page, geometry, overlay);
@@ -212,7 +298,7 @@ public static class PdfExporter
 
                 if (!PdfiumNative.FPDFPage_GenerateContent(page))
                 {
-                    throw new PdfSaveException($"The text on page {index + 1} could not be written.");
+                    throw new PdfSaveException($"The text or images on page {index + 1} could not be written.");
                 }
             }
 
@@ -226,6 +312,44 @@ public static class PdfExporter
         finally
         {
             PdfiumNative.FPDF_ClosePage(page);
+        }
+    }
+
+    /// <summary>Form fields and annotations of every page become page content (printable ones only).</summary>
+    private static void FlattenPages(nint document)
+    {
+        for (var i = PdfiumNative.FPDF_GetPageCount(document) - 1; i >= 0; i--)
+        {
+            var page = PdfiumNative.FPDF_LoadPage(document, i);
+            if (page == 0)
+            {
+                continue;
+            }
+
+            try
+            {
+                PdfiumNative.FPDFPage_Flatten(page, PdfiumNative.FlattenPrint);
+            }
+            finally
+            {
+                PdfiumNative.FPDF_ClosePage(page);
+            }
+        }
+    }
+
+    /// <summary>An image drawn into the page content, in the box given by the overlay (see <see cref="PageGeometry.BoxToUser"/>).</summary>
+    private static void AddImage(nint document, nint page, PageGeometry geometry, ImageOverlay image)
+    {
+        // The image is the unit square, y up: map it onto the box (0, -height)..(width, 0) of the box frame.
+        var (a, b, c, d, e, f) = geometry.BoxToUser(image.X, image.Y, image.Rotation);
+        var (w, h) = (image.Width, image.Height);
+        try
+        {
+            PdfPages.AddImage(document, page, image.Image, (w * a, w * b, h * c, h * d, e - (h * c), f - (h * d)));
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new PdfSaveException(ex.Message, ex);
         }
     }
 
