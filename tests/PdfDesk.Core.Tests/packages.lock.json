@@ -116,14 +116,14 @@
         "type": "Project",
         "dependencies": {
           "PDFsharp": "[6.2.4, )",
-          "bblanchon.PDFium.Win32": "[160.0.8179, )"
+          "bblanchon.PDFium.Win32": "[160.0.8193, )"
         }
       },
       "bblanchon.PDFium.Win32": {
         "type": "CentralTransitive",
-        "requested": "[160.0.8179, )",
-        "resolved": "160.0.8179",
-        "contentHash": "ZH8/nV9zqu3WpKq3A4LsW9EiYo/sEtLckDHEdW7IzJvuvx/Wp/rPFp+izSXOhMb803VhIuMTBSnhezka29sPyQ=="
+        "requested": "[160.0.8193, )",
+        "resolved": "160.0.8193",
+        "contentHash": "X/PKlgXjlaOaQ0et8WSfAAXmj+21tCHP1c2MHAZkLJBTd7iyLx+NCd7bgfZhKWZXqZR8HOp6Ao9+MuKexziPZQ=="
       },
       "PDFsharp": {
         "type": "CentralTransitive",
@@ -145,9 +145,9 @@
     "net10.0-windows7.0/win-x64": {
       "bblanchon.PDFium.Win32": {
         "type": "CentralTransitive",
-        "requested": "[160.0.8179, )",
-        "resolved": "160.0.8179",
-        "contentHash": "ZH8/nV9zqu3WpKq3A4LsW9EiYo/sEtLckDHEdW7IzJvuvx/Wp/rPFp+izSXOhMb803VhIuMTBSnhezka29sPyQ=="
+        "requested": "[160.0.8193, )",
+        "resolved": "160.0.8193",
+        "contentHash": "X/PKlgXjlaOaQ0et8WSfAAXmj+21tCHP1c2MHAZkLJBTd7iyLx+NCd7bgfZhKWZXqZR8HOp6Ao9+MuKexziPZQ=="
       },
       "System.Security.Cryptography.Pkcs": {
         "type": "CentralTransitive",

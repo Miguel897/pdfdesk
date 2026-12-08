@@ -243,7 +243,7 @@ OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-PDFium binaries (chromium/8179)
+PDFium binaries (chromium/8193)
 https://github.com/bblanchon/pdfium-binaries
 ================================================================================
 
