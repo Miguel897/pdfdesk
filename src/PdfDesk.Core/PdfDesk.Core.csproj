@@ -7,7 +7,6 @@
 
   <ItemGroup>
     <PackageReference Include="bblanchon.PDFium.Win32" />
-    <PackageReference Include="PDFsharp" />
   </ItemGroup>
 
   <ItemGroup>

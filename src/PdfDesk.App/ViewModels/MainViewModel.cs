@@ -227,11 +227,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     try
                     {
                         pages.AddRange(await document.AddSourceAsync(path, password));
-                        if (document.Sources[^1].SaveProblem is { } problem)
-                        {
-                            problems.Add($"{Path.GetFileName(path)}: {problem}");
-                        }
-
                         break;
                     }
                     catch (PdfOpenException ex) when (ex.Error == PdfOpenError.PasswordRequired)

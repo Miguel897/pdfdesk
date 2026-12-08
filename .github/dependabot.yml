@@ -13,11 +13,6 @@ updates:
     groups:
       tests:
         patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet*"]
-    ignore:
-      # PDFsharp 6.5.0+ is AGPL-3.0 or commercial (6.2.x is MIT): do not upgrade without a licensing
-      # decision. See CHANGELOG / docs.pdfsharp.net/General/License/License.html.
-      - dependency-name: PDFsharp
-        versions: [">= 6.5.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -177,6 +177,57 @@ public sealed class PdfExporterTests : IDisposable
         var output = Path.Combine(_dir, "combined-form.pdf");
         PdfExporter.Save(combined.Sources, combined.State, output);
         Assert.Equal(3, (await TestPdfs.PageSizesAsync(output)).Count);
+
+        // The filled-in value is drawn inside the text field (base frame y 80..100 on the 400 pt page).
+        Assert.True(await TestPdfs.CountDarkPixelsAsync(output, 0, 50, 80, 250, 100) > 20, "filled value not drawn after combining");
+    }
+
+    [Fact]
+    public async Task EncryptedSource_IsSavedInPlace_WithoutEncryption()
+    {
+        var secret = TestPdfs.Encrypted(_dir, "secret.pdf", "pw");
+        using var doc = new WorkingDocument();
+        var pages = await doc.AddSourceAsync(secret, "pw");
+        doc.Initialize(pages, secret);
+        doc.Apply(s => PageOperations.Move(s, Ids(doc, 1), 0));
+
+        var output = Path.Combine(_dir, "decrypted.pdf");
+        PdfExporter.Save(doc.Sources, doc.State, output);
+
+        Assert.Equal([310.0, 300.0], (await TestPdfs.PageSizesAsync(output)).Select(s => s.Width)); // no password needed
+        Assert.DoesNotContain("/Encrypt", File.ReadAllText(output, System.Text.Encoding.Latin1));
+    }
+
+    [Fact]
+    public async Task DocumentInfo_SetsCreator_AndKeepsTheFirstSourcesTitleWhenCombining()
+    {
+        var a = TestPdfs.Numbered(_dir, "a.pdf", 1, title: "Quarterly report");
+        var b = TestPdfs.Numbered(_dir, "b.pdf", 1);
+        using var doc = await OpenAsync(a, b);
+        var output = Path.Combine(_dir, "combined.pdf");
+        PdfExporter.Save(doc.Sources, doc.State, output);
+
+        var text = File.ReadAllText(output, System.Text.Encoding.Latin1);
+        Assert.Contains("/Creator " + TestPdfs.TextHex("PdfDesk"), text);
+        Assert.Contains("/Title " + TestPdfs.TextHex("Quarterly report"), text);
+        Assert.Equal(2, (await TestPdfs.PageSizesAsync(output)).Count);
+    }
+
+    [Theory]
+    [InlineData(TextKind.Flattened)]
+    [InlineData(TextKind.Annotation)]
+    public async Task TextOutsideWinAnsi_IsDrawn(TextKind kind)
+    {
+        var path = TestPdfs.Blank(_dir, "blank.pdf", 0, 0, 595, 842, 0);
+        using var doc = await OpenAsync(path);
+        var overlay = new TextOverlay(Guid.NewGuid(), kind, 100, 150, 0, "ΩΩΩ ČČČ →→", 20, "#FF0000");
+        doc.Apply(s => PageOperations.AddOverlay(s, s.Pages[0].Id, overlay));
+        var output = Path.Combine(_dir, $"unicode-{kind}.pdf");
+        PdfExporter.Save(doc.Sources, doc.State, output);
+
+        var (left, top, right, bottom) = (await TestPdfs.RedBoundsAsync(output))!.Value;
+        Assert.True(left is >= 98 and <= 106 && top is >= 150 and <= 162, $"bounds {(left, top, right, bottom)}");
+        Assert.True(right - left > 2 * (bottom - top), "text is not horizontal");
     }
 
     [Fact]

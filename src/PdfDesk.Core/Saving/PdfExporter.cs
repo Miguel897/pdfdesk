@@ -1,20 +1,17 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using PdfDesk.Core.Model;
-using PdfSharp.Drawing;
-using PdfSharp.Pdf;
-using PdfSharp.Pdf.AcroForms;
-using PdfSharp.Pdf.Advanced;
-using PdfSharp.Pdf.IO;
+using PdfDesk.Core.Pdfium;
 
 namespace PdfDesk.Core.Saving;
 
 public sealed class PdfSaveException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// Builds the output PDF from the sources and a <see cref="DocumentState"/> (PRD §7.4).
+/// Builds the output PDF from the sources and a <see cref="DocumentState"/> with PDFium (PRD §7.4).
 /// <list type="bullet">
-/// <item>All pages from one unencrypted source, no duplicates: the source is edited in place, so
-/// form fields, bookmarks and metadata survive.</item>
+/// <item>All pages from one source, no duplicates: the source is edited in place, so form fields,
+/// bookmarks and metadata survive. An encrypted source is saved without its encryption.</item>
 /// <item>Otherwise pages are imported into a new document. Form fields keep their filled-in look
 /// but are no longer interactive.</item>
 /// </list>
@@ -22,45 +19,23 @@ public sealed class PdfSaveException(string message, Exception? inner = null) : 
 /// </summary>
 public static class PdfExporter
 {
-    public const string FontFamily = "Arial";
-
     /// <summary>Line height as a multiple of the font size (Arial's natural line spacing).</summary>
     public const double LineSpacing = 1.15;
 
     public static void Save(IReadOnlyList<SourceFile> sources, DocumentState state, string path)
     {
-        PdfSharpSetup.EnsureInitialized();
         if (state.Pages.Count == 0)
         {
             throw new PdfSaveException("The document has no pages.");
         }
 
-        var used = state.Pages.Select(p => p.SourceId).Distinct().Select(id => sources.First(s => s.Id == id)).ToList();
-        if (used.FirstOrDefault(s => s.SaveProblem is not null) is { } bad)
-        {
-            throw new PdfSaveException($"{bad.FileName}: {bad.SaveProblem}");
-        }
-
         var temp = path + ".pdfdesk-tmp";
         try
         {
-            var inPlace = used.Count == 1 && !used[0].IsEncrypted
-                && state.Pages.Select(p => p.PageIndex).Distinct().Count() == state.Pages.Count;
-            using var output = inPlace ? BuildInPlace(used[0], state) : BuildByImport(used, state);
-
-            for (var i = 0; i < state.Pages.Count; i++)
-            {
-                var item = state.Pages[i];
-                var geometry = sources.First(s => s.Id == item.SourceId).Geometry[item.PageIndex];
-                var page = output.Pages[i];
-                AddOverlays(output, page, geometry, item.Overlays);
-                page.Rotate = (geometry.Quarters + item.Rotation) % 4 * 90;
-            }
-
-            output.Info.Creator = "PdfDesk";
-            output.Options.CompressContentStreams = true;
-            output.Options.FlateEncodeMode = PdfFlateEncodeMode.BestCompression;
-            output.Save(temp);
+            var used = state.Pages.Select(p => p.SourceId).Distinct().Select(id => sources.First(s => s.Id == id)).ToList();
+            var inPlace = used.Count == 1 && state.Pages.Select(p => p.PageIndex).Distinct().Count() == state.Pages.Count;
+            using var output = PdfiumThread.Invoke(() => Build(sources, used, state, inPlace)).GetAwaiter().GetResult();
+            File.WriteAllBytes(temp, output.ToArray());
             File.Move(temp, path, overwrite: true);
             Log.Info($"Saved {path} ({state.Pages.Count} pages, {(inPlace ? "in place" : "imported")})");
         }
@@ -72,233 +47,282 @@ public static class PdfExporter
         }
     }
 
-    private static PdfDocument BuildInPlace(SourceFile source, DocumentState state)
+    private static MemoryStream Build(IReadOnlyList<SourceFile> sources, List<SourceFile> used, DocumentState state, bool inPlace)
     {
-        var document = source.OpenForPdfSharp(PdfDocumentOpenMode.Modify);
-        ApplyFormValues(document, source.Id, state);
-
-        var original = Enumerable.Range(0, document.PageCount).Select(i => document.Pages[i]).ToList();
-        var keep = state.Pages.Select(p => p.PageIndex).ToHashSet();
-        for (var i = original.Count - 1; i >= 0; i--)
-        {
-            if (!keep.Contains(i))
-            {
-                document.Pages.RemoveAt(i);
-            }
-        }
-
-        for (var target = 0; target < state.Pages.Count; target++)
-        {
-            var wanted = original[state.Pages[target].PageIndex];
-            var current = IndexOf(document, wanted);
-            if (current != target)
-            {
-                document.Pages.MovePage(current, target);
-            }
-        }
-
-        return document;
-    }
-
-    private static PdfDocument BuildByImport(IReadOnlyList<SourceFile> used, DocumentState state)
-    {
-        var imported = new Dictionary<int, PdfDocument>();
+        var loaded = new Dictionary<int, (nint Data, nint Document)>();
+        nint output = 0;
         try
         {
             foreach (var source in used)
             {
-                if (state.FormValues.Keys.Any(k => k.SourceId == source.Id))
-                {
-                    // Fill the fields in a copy first, then import its pages (Import mode cannot modify).
-                    using var filled = source.OpenForPdfSharp(PdfDocumentOpenMode.Modify);
-                    ApplyFormValues(filled, source.Id, state);
-                    var buffer = new MemoryStream();
-                    filled.Save(buffer, closeStream: false);
-                    buffer.Position = 0;
-                    imported[source.Id] = PdfReader.Open(buffer, PdfDocumentOpenMode.Import);
-                }
-                else
-                {
-                    imported[source.Id] = source.OpenForPdfSharp(PdfDocumentOpenMode.Import);
-                }
+                loaded[source.Id] = PdfiumDocument.Load(source.Bytes, source.Password);
+                FillForm(loaded[source.Id].Document, source, state);
             }
 
-            var output = new PdfDocument();
-            foreach (var item in state.Pages)
+            var info = new Dictionary<string, string>
             {
-                output.AddPage(imported[item.SourceId].Pages[item.PageIndex]);
-            }
+                ["Creator"] = "PdfDesk",
+                ["Producer"] = "PdfDesk",
+                ["ModDate"] = PdfInfoWriter.Date(DateTimeOffset.Now),
+            };
 
-            if (imported[state.Pages[0].SourceId].Info.Title is { Length: > 0 } title)
+            if (inPlace)
             {
-                output.Info.Title = title;
+                output = loaded[used[0].Id].Document; // closed with the other loaded documents
+                Rearrange(output, state.Pages.Select(p => p.PageIndex).ToList());
+            }
+            else
+            {
+                output = PdfiumNative.FPDF_CreateNewDocument();
+                for (var i = 0; i < state.Pages.Count; i++)
+                {
+                    var item = state.Pages[i];
+                    if (!PdfiumNative.FPDF_ImportPagesByIndex(output, loaded[item.SourceId].Document, [item.PageIndex], 1, i))
+                    {
+                        throw new PdfSaveException($"Page {item.PageIndex + 1} of {sources.First(s => s.Id == item.SourceId).FileName} could not be copied.");
+                    }
+                }
+
+                var title = PdfiumNative.GetString((b, n) => PdfiumNative.FPDF_GetMetaText(loaded[state.Pages[0].SourceId].Document, "Title", b, n));
+                if (title.Length > 0)
+                {
+                    info["Title"] = title;
+                }
+
+                info["CreationDate"] = info["ModDate"];
             }
 
-            return output;
+            for (var i = 0; i < state.Pages.Count; i++)
+            {
+                var item = state.Pages[i];
+                var geometry = sources.First(s => s.Id == item.SourceId).Geometry[item.PageIndex];
+                EditPage(output, i, geometry, item);
+            }
+
+            var flags = PdfiumNative.SaveNoIncremental | (inPlace && used[0].IsEncrypted ? PdfiumNative.SaveRemoveSecurity : 0);
+            var stream = new MemoryStream();
+            if (!PdfiumNative.SaveTo(output, stream, flags))
+            {
+                throw new PdfSaveException("PDFium could not write the document.");
+            }
+
+            try
+            {
+                PdfInfoWriter.Apply(stream, info);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or FormatException)
+            {
+                Log.Error("Setting document information failed; saved without it", ex);
+            }
+
+            return stream;
         }
         finally
         {
-            foreach (var document in imported.Values)
+            if (output != 0 && !inPlace)
             {
-                document.Dispose();
+                PdfiumNative.FPDF_CloseDocument(output);
+            }
+
+            foreach (var (data, document) in loaded.Values)
+            {
+                PdfiumNative.FPDF_CloseDocument(document);
+                Marshal.FreeHGlobal(data);
             }
         }
     }
 
-    private static void ApplyFormValues(PdfDocument document, int sourceId, DocumentState state)
+    /// <summary>Deletes the pages not in <paramref name="order"/> (original indices) and puts the rest in that order.</summary>
+    private static void Rearrange(nint document, List<int> order)
     {
-        var values = state.FormValues.Where(kv => kv.Key.SourceId == sourceId).ToList();
-        if (values.Count == 0 || document.AcroForm is not { } form)
+        var keep = order.ToHashSet();
+        var remaining = new List<int>();
+        for (var i = PdfiumNative.FPDF_GetPageCount(document) - 1; i >= 0; i--)
+        {
+            if (keep.Contains(i))
+            {
+                remaining.Insert(0, i);
+            }
+            else
+            {
+                PdfiumNative.FPDFPage_Delete(document, i);
+            }
+        }
+
+        // remaining[k] = original index of the page now at k.
+        var wanted = order.Select(i => remaining.IndexOf(i)).ToArray();
+        if (!wanted.SequenceEqual(Enumerable.Range(0, wanted.Length))
+            && !PdfiumNative.FPDF_MovePages(document, wanted, (uint)wanted.Length, 0))
+        {
+            throw new PdfSaveException("The pages could not be reordered.");
+        }
+    }
+
+    private static void FillForm(nint document, SourceFile source, DocumentState state)
+    {
+        var values = state.FormValues.Where(kv => kv.Key.SourceId == source.Id).ToDictionary(kv => kv.Key.Name, kv => kv.Value);
+        if (values.Count == 0)
         {
             return;
         }
 
-        foreach (var (key, value) in values)
+        using var form = PdfiumForm.Create(document) ?? throw new PdfSaveException("The form could not be filled.");
+        var found = new HashSet<string>();
+        foreach (var pageIndex in source.FormFields.Where(f => values.ContainsKey(f.Name)).Select(f => f.PageIndex).Distinct())
         {
-            switch (form.Fields[key.Name])
+            var page = PdfiumNative.FPDF_LoadPage(document, pageIndex);
+            if (page == 0)
             {
-                case PdfTextField text:
-                    text.Text = value;
-                    break;
-                case PdfCheckBoxField checkBox:
-                    checkBox.Checked = value == "true";
-                    break;
-                default:
-                    Log.Info($"Form field not found or unsupported: {key.Name}");
-                    break;
+                continue;
+            }
+
+            try
+            {
+                found.UnionWith(form.Fill(page, values));
+            }
+            finally
+            {
+                PdfiumNative.FPDF_ClosePage(page);
             }
         }
 
-        // Let viewers rebuild field appearances (PDFsharp's own are basic).
-        form.Elements["/NeedAppearances"] = new PdfBoolean(true);
-    }
-
-    private static void AddOverlays(PdfDocument document, PdfPage page, PageGeometry geometry, IReadOnlyList<TextOverlay> overlays)
-    {
-        var flattened = overlays.Where(o => o.Kind == TextKind.Flattened && o.Text.Length > 0).ToList();
-        if (flattened.Count > 0)
+        foreach (var missing in values.Keys.Except(found))
         {
-            using var gfx = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
-            foreach (var overlay in flattened)
-            {
-                var (ux, uy) = geometry.BaseToUser(overlay.X, overlay.Y);
-                var (gx, gy) = geometry.UserToGraphics(ux, uy);
-                var saved = gfx.Save();
-                gfx.TranslateTransform(gx, gy);
-                gfx.RotateTransform(geometry.BaseAngleToGraphics(overlay.Rotation));
-                DrawLines(gfx, overlay);
-                gfx.Restore(saved);
-            }
-        }
-
-        foreach (var overlay in overlays.Where(o => o.Kind == TextKind.Annotation && o.Text.Length > 0))
-        {
-            AddFreeText(document, page, geometry, overlay);
+            Log.Info($"Form field not found or unsupported: {missing}");
         }
     }
 
-    private static void AddFreeText(PdfDocument document, PdfPage page, PageGeometry geometry, TextOverlay overlay)
+    private static void EditPage(nint document, int index, PageGeometry geometry, PageItem item)
     {
-        var (width, height) = Measure(overlay);
-        var rect = geometry.RotatedBaseRectToUser(overlay.X, overlay.Y, width, height, overlay.Rotation);
-
-        // Appearance stream: the text drawn into a form XObject, rotated to match the page.
-        var form = new XForm(document, new XRect(0, 0, width, height));
-        using (var gfx = XGraphics.FromForm(form))
+        var page = PdfiumNative.FPDF_LoadPage(document, index);
+        if (page == 0)
         {
-            DrawLines(gfx, overlay);
+            throw new PdfSaveException($"Page {index + 1} could not be loaded.");
         }
 
-        var formRef = GetFormReference(document, form);
-        var angle = -geometry.BaseAngleToGraphics(overlay.Rotation) * Math.PI / 180;
-        var (cos, sin) = (Math.Round(Math.Cos(angle)), Math.Round(Math.Sin(angle)));
-        ((PdfDictionary)formRef.Value).Elements["/Matrix"] = new PdfArray(document,
-            new PdfReal(cos), new PdfReal(sin), new PdfReal(-sin), new PdfReal(cos), new PdfReal(0), new PdfReal(0));
-
-        var (r, g, b) = ParseColor(overlay.Color);
-        var size = overlay.FontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        var annot = new PdfDictionary(document);
-        document.Internals.AddObject(annot);
-        annot.Elements["/Type"] = new PdfName("/Annot");
-        annot.Elements["/Subtype"] = new PdfName("/FreeText");
-        annot.Elements["/NM"] = new PdfString($"PdfDesk-{overlay.Id:N}");
-        annot.Elements["/Rect"] = new PdfArray(document, new PdfReal(rect.X0), new PdfReal(rect.Y0), new PdfReal(rect.X1), new PdfReal(rect.Y1));
-        annot.Elements["/Contents"] = new PdfString(overlay.Text, PdfStringEncoding.Unicode);
-        annot.Elements["/DA"] = new PdfString(string.Create(CultureInfo.InvariantCulture, $"/Helv {size} Tf {r / 255.0:0.###} {g / 255.0:0.###} {b / 255.0:0.###} rg"));
-        annot.Elements["/DS"] = new PdfString($"font: Helvetica,sans-serif {size}pt; color:{overlay.Color}");
-        annot.Elements["/F"] = new PdfInteger(4); // print
-        annot.Elements["/M"] = new PdfString($"D:{DateTime.Now:yyyyMMddHHmmss}");
-        annot.Elements["/P"] = page.Reference!;
-        var border = new PdfDictionary(document);
-        border.Elements["/W"] = new PdfInteger(0);
-        annot.Elements["/BS"] = border;
-        var appearance = new PdfDictionary(document);
-        appearance.Elements["/N"] = formRef;
-        annot.Elements["/AP"] = appearance;
-
-        var annots = page.Elements.GetArray("/Annots");
-        if (annots is null)
-        {
-            annots = new PdfArray(document);
-            page.Elements["/Annots"] = annots;
-        }
-
-        annots.Elements.Add(annot.Reference!);
-    }
-
-    /// <summary>
-    /// <c>XForm.PdfForm</c> is internal in PDFsharp 6: draw the form once on a scratch page and take
-    /// its XObject reference from that page's resources, then drop the page.
-    /// </summary>
-    private static PdfReference GetFormReference(PdfDocument document, XForm form)
-    {
-        var scratch = document.AddPage();
         try
         {
-            using (var gfx = XGraphics.FromPdfPage(scratch))
+            var flattened = item.Overlays.Where(o => o.Kind == TextKind.Flattened && o.Text.Length > 0).ToList();
+            if (flattened.Count > 0)
             {
-                gfx.DrawImage(form, 0, 0);
+                foreach (var overlay in flattened)
+                {
+                    AddFlattened(document, page, geometry, overlay);
+                }
+
+                if (!PdfiumNative.FPDFPage_GenerateContent(page))
+                {
+                    throw new PdfSaveException($"The text on page {index + 1} could not be written.");
+                }
             }
 
-            var xobjects = scratch.Resources.Elements.GetDictionary("/XObject")
-                ?? throw new InvalidOperationException("Form XObject not found.");
-            return (PdfReference)xobjects.Elements.Values.Single()!;
+            foreach (var overlay in item.Overlays.Where(o => o.Kind == TextKind.Annotation && o.Text.Length > 0))
+            {
+                AddFreeText(page, geometry, overlay);
+            }
+
+            PdfiumNative.FPDFPage_SetRotation(page, (geometry.Quarters + item.Rotation) % 4);
         }
         finally
         {
-            document.Pages.Remove(scratch);
+            PdfiumNative.FPDF_ClosePage(page);
         }
     }
 
-    internal static XFont CreateFont(double size) =>
-        new(FontFamily, size, XFontStyleEx.Regular, new XPdfFontOptions(PdfFontEncoding.Unicode));
-
-    /// <summary>Width and height in points of the text box, matching how the app lays it out.</summary>
-    internal static (double Width, double Height) Measure(TextOverlay overlay)
+    /// <summary>
+    /// Text drawn into the page content, one text object per line. Helvetica (a standard font, not
+    /// embedded, same widths as Arial) when the text fits its encoding; otherwise Arial, embedded.
+    /// </summary>
+    private static void AddFlattened(nint document, nint page, PageGeometry geometry, TextOverlay overlay)
     {
-        var font = CreateFont(overlay.FontSize);
-        var lines = SplitLines(overlay.Text);
-        var measure = XGraphics.CreateMeasureContext(new XSize(10000, 10000), XGraphicsUnit.Point, XPageDirection.Downwards);
-        var width = lines.Max(l => measure.MeasureString(l.Length == 0 ? " " : l, font).Width);
-        return (Math.Max(1, width), lines.Length * overlay.FontSize * LineSpacing);
-    }
-
-    private static void DrawLines(XGraphics gfx, TextOverlay overlay)
-    {
-        var font = CreateFont(overlay.FontSize);
-        var (r, g, b) = ParseColor(overlay.Color);
-        var brush = new XSolidBrush(XColor.FromArgb(r, g, b));
-        var lineHeight = overlay.FontSize * LineSpacing;
-        var lines = SplitLines(overlay.Text);
-        for (var i = 0; i < lines.Length; i++)
+        var arial = !TextLayout.IsWinAnsi(overlay.Text) && TextLayout.ArialBytes is { } bytes ? bytes : null;
+        var font = arial is null
+            ? PdfiumNative.FPDFText_LoadStandardFont(document, "Helvetica")
+            : TextLayout.LoadTrueType(document, arial);
+        if (font == 0)
         {
-            // Centre the font's own height inside the line box, as WPF does.
-            var top = (i * lineHeight) + ((lineHeight - font.GetHeight()) / 2);
-            gfx.DrawString(lines[i], font, brush, new XPoint(0, top), XStringFormats.TopLeft);
+            throw new PdfSaveException("The font for the text could not be loaded.");
+        }
+
+        try
+        {
+            var (a, b, c, d, e, f) = geometry.BoxToUser(overlay.X, overlay.Y, overlay.Rotation);
+            var (r, g, bl) = ParseColor(overlay.Color);
+            var lines = TextLayout.SplitLines(overlay.Text);
+            var baselines = TextLayout.Baselines(lines.Length, overlay.FontSize);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Length == 0)
+                {
+                    continue;
+                }
+
+                var text = PdfiumNative.FPDFPageObj_CreateTextObj(document, font, (float)overlay.FontSize);
+                if (text == 0 || !PdfiumNative.FPDFText_SetText(text, lines[i]))
+                {
+                    if (text != 0)
+                    {
+                        PdfiumNative.FPDFPageObj_Destroy(text);
+                    }
+
+                    throw new PdfSaveException("The text could not be written.");
+                }
+
+                PdfiumNative.FPDFPageObj_SetFillColor(text, r, g, bl, 255);
+
+                // The baseline is baselines[i] below the top of the box: box point (0, -baseline).
+                PdfiumNative.FPDFPageObj_Transform(text, a, b, c, d, e - (c * baselines[i]), f - (d * baselines[i]));
+                PdfiumNative.FPDFPage_InsertObject(page, text);
+            }
+        }
+        finally
+        {
+            PdfiumNative.FPDFFont_Close(font);
         }
     }
 
-    private static string[] SplitLines(string text) => text.Replace("\r\n", "\n").Split('\n');
+    /// <summary>
+    /// A FreeText annotation that other viewers can edit. Its appearance is the text's glyph
+    /// outlines, so it looks the same everywhere and needs no font resources.
+    /// </summary>
+    private static void AddFreeText(nint page, PageGeometry geometry, TextOverlay overlay)
+    {
+        var (width, height) = TextLayout.Measure(overlay);
+        var box = geometry.RotatedBaseRectToUser(overlay.X, overlay.Y, width, height, overlay.Rotation);
+        var color = ParseColor(overlay.Color);
+        var size = overlay.FontSize.ToString("0.##", CultureInfo.InvariantCulture);
+
+        var annot = PdfiumNative.FPDFPage_CreateAnnot(page, PdfiumNative.AnnotFreeText);
+        if (annot == 0)
+        {
+            throw new PdfSaveException("The text annotation could not be created.");
+        }
+
+        try
+        {
+            var rect = new PdfiumNative.RectF { Left = (float)box.X0, Bottom = (float)box.Y0, Right = (float)box.X1, Top = (float)box.Y1 };
+            var ok = PdfiumNative.FPDFAnnot_SetRect(annot, rect)
+                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "Contents", overlay.Text)
+                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "NM", $"PdfDesk-{overlay.Id:N}")
+                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "DA", string.Create(CultureInfo.InvariantCulture,
+                    $"/Helv {size} Tf {color.R / 255.0:0.###} {color.G / 255.0:0.###} {color.B / 255.0:0.###} rg"))
+                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "DS", $"font: Helvetica,sans-serif {size}pt; color:{overlay.Color}")
+                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "M", PdfInfoWriter.Date(DateTimeOffset.Now))
+                && PdfiumNative.FPDFAnnot_SetFlags(annot, 4) // print
+                && PdfiumNative.FPDFAnnot_SetBorder(annot, 0, 0, 0)
+
+                // PDFium sets the appearance's /BBox to /Rect, in user space: draw in user space.
+                && PdfiumNative.FPDFAnnot_SetAP(annot, 0, TextLayout.OutlineContent(overlay, geometry.BoxToUser(overlay.X, overlay.Y, overlay.Rotation), color));
+            if (!ok)
+            {
+                throw new PdfSaveException("The text annotation could not be written.");
+            }
+        }
+        finally
+        {
+            PdfiumNative.FPDFPage_CloseAnnot(annot);
+        }
+    }
 
     private static (byte R, byte G, byte B) ParseColor(string color)
     {
@@ -306,19 +330,6 @@ public static class PdfExporter
         return hex.Length == 6 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v)
             ? ((byte)(v >> 16), (byte)(v >> 8), (byte)v)
             : ((byte)0, (byte)0, (byte)0);
-    }
-
-    private static int IndexOf(PdfDocument document, PdfPage page)
-    {
-        for (var i = 0; i < document.PageCount; i++)
-        {
-            if (ReferenceEquals(document.Pages[i], page))
-            {
-                return i;
-            }
-        }
-
-        throw new InvalidOperationException("Page not found while reordering.");
     }
 
     private static string Describe(Exception ex) => ex switch

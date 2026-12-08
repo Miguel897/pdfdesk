@@ -127,18 +127,18 @@ excluded). Tags with a suffix such as `v1.1.0-beta.1` become pre-releases.
 ## Project layout
 
 ```
-src/PdfDesk.Core      document model, PDFium interop (rendering), PDFsharp export, combine, settings
+src/PdfDesk.Core      document model, PDFium interop (rendering and saving), combine, settings
 src/PdfDesk.App       WPF app (MVVM): main window, combine dialog, Open-with registration
 tests/PdfDesk.Core.Tests  xUnit; test PDFs are generated in code
 docs/PRD.md           requirements and design decisions
 ```
 
-Rendering uses [PDFium](https://pdfium.googlesource.com/pdfium/) (Chrome's PDF engine, via
-`bblanchon.PDFium.Win32`); writing uses [PDFsharp](https://www.pdfsharp.com/). Both are permissively licensed.
+Rendering and saving use [PDFium](https://pdfium.googlesource.com/pdfium/) (Chrome's PDF engine, via
+`bblanchon.PDFium.Win32`), which is permissively licensed.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
 
-PdfDesk.exe bundles PDFium, PDFsharp, CommunityToolkit.Mvvm and the .NET runtime. Their licenses are
+PdfDesk.exe bundles PDFium, CommunityToolkit.Mvvm and the .NET runtime. Their licenses are
 in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), also shown in the app under **⋯ › About PdfDesk**.

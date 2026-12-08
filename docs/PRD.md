@@ -22,13 +22,14 @@ the user clicks **Save / Save As**. Source files are never modified implicitly.
 
 ## 2. Background
 
-- The stack is proven: .NET 10 + WPF + MVVM Toolkit + PDFsharp, shipped as one self-contained exe.
+- The stack is proven: .NET 10 + WPF + MVVM Toolkit + PDFium, shipped as one self-contained exe.
 - A simple approach to previews is to **rebuild a whole temp PDF** and show it in WebView2 (Edge
   viewer). That does not fit PdfDesk:
   - the user needs to **click on a page to place text**, which a WebView2-hosted viewer cannot expose;
   - rebuilding the full PDF on every reorder of a 200-page merged document is wasteful.
-- **Decision (proposed):** render pages ourselves with **PDFium** into WPF images, and
-  use **PDFsharp** only to build the output file on save (see §7 and Q1).
+- **Decision:** render pages ourselves with **PDFium** into WPF images and build the output file
+  on save with PDFium's editing API (see §7 and Q1). Until v0.4 saving used PDFsharp; it was
+  replaced because PDFsharp 6.5+ is AGPL-3.0 or commercial.
 
 ## 3. Goals
 
@@ -196,12 +197,12 @@ All icon-only buttons have tooltips and automation names.
 | Runtime | .NET 10 (LTS) | Long-term support until 2028 |
 | UI | WPF + MVVM (`CommunityToolkit.Mvvm`) | Mature, Windows-only, no extra runtime |
 | **Rendering** | **PDFium** via `bblanchon.PDFium.Win32` (native `pdfium.dll`, BSD/Apache) + thin own P/Invoke wrapper (~300 lines) | Renders pages + form-field appearances to BGRA → `WriteableBitmap`. Alternatives in Q1. |
-| **Writing / editing** | **PDFsharp 6.x** (MIT) | Import pages from sources, set `/Rotate`, draw flattened text with `XGraphics`, set AcroForm values, save. |
-| Fonts | PDFsharp font resolver → embedded subset of a Windows font (Arial/Segoe UI) | Required for á/ñ/€ (F26). |
+| **Writing / editing** | **PDFium** edit API (same `pdfium.dll`) + own incremental update for `/Info` | Import/move/delete pages, set `/Rotate`, text objects, FreeText annotations, fill AcroForm fields through the form-fill environment, `FPDF_SaveAsCopy`. |
+| Fonts | Standard Helvetica (not embedded) for WinAnsi text; Arial embedded otherwise; Arial outlines for annotation appearances | Required for á/ñ/€ (F26). |
 | Tests | xUnit; test PDFs generated in code; render-based checks of text placement | Core only |
 | Logging | Own ~60-line daily log in `%LOCALAPPDATA%\PdfDesk\logs` (7 days) | No Serilog needed. |
 
-Both libraries are permissive (no AGPL like iText/MuPDF), so the app can be shared freely.
+All libraries are permissive (no AGPL like iText/MuPDF or PDFsharp 6.5+), so the app can be shared freely.
 
 ### 7.2 Solution layout
 
@@ -209,7 +210,7 @@ Both libraries are permissive (no AGPL like iText/MuPDF), so the app can be shar
 PdfDesk.slnx
 ├─ Directory.Build.props          shared TFM, nullable, version, warnings-as-errors
 ├─ Directory.Packages.props       central package versions
-├─ src/PdfDesk.Core               document model, PDFium wrapper, PDFsharp export, combine logic
+├─ src/PdfDesk.Core               document model, PDFium wrapper and export, combine logic
 ├─ src/PdfDesk.App                WPF views, view models, dialogs, settings
 └─ tests/PdfDesk.Core.Tests
 ```
@@ -245,32 +246,42 @@ TextOverlay { Id, Kind (Flattened | Annotation), X, Y, Rotation, Text, FontSize,
 
 ### 7.4 Save pipeline
 
-The spike (M0) showed that PDFsharp's Import mode drops the `/AcroForm` dictionary, so there are
-two paths:
+Saving runs on the PDFium thread, on fresh copies of the sources loaded from their in-memory bytes.
+There are two paths:
 
-1. **In place:** all pages come from one unencrypted source with no duplicates (the common "open,
-   edit, save" case). The source is opened in Modify mode; pages are removed and moved
-   (`PdfPages.MovePage`). Form fields, bookmarks and metadata survive.
-2. **Import:** pages from several sources (or an encrypted one) are imported into a new document.
-   Sources with filled-in fields are first filled in a copy in memory, then imported, so the
-   values stay visible, but the fields are no longer interactive. The output is not encrypted.
+1. **In place:** all pages come from one source with no duplicates (the common "open, edit, save"
+   case). Pages are deleted (`FPDFPage_Delete`) and reordered in one `FPDF_MovePages` call. Form
+   fields, bookmarks and metadata survive. An encrypted source is saved with
+   `FPDF_REMOVE_SECURITY`, so the output is not encrypted.
+2. **Import:** pages from several sources, or duplicated pages, are imported into a new document
+   (`FPDF_ImportPagesByIndex`, one page at a time, encrypted sources included). Sources with
+   filled-in fields are filled first, so the values stay visible, but the fields are no longer
+   interactive (PDFium does not copy `/AcroForm`). The first page's source gives the `/Title`.
 
-Then, for each page:
+Form values are set the way a user typing in a viewer would: `FORM_SetFocusedAnnot`,
+`FORM_SelectAllText` + `FORM_ReplaceSelection` for text, `FORM_OnChar(' ')` for checkboxes that must
+change. PDFium regenerates the appearances; `/NeedAppearances` is **not** set, because PDFium-based
+viewers (Chrome, Edge, PdfDesk) would then redraw every field without its border. Known PDFium
+limitation: regenerated appearances drop borders thinner than 1 pt.
 
-- **Flattened** text: `XGraphics.FromPdfPage(page, Append)`. PDFsharp draws in the unrotated media
-  box with its origin at user (0, media height), ignoring the media box offset; `PageGeometry`
-  maps base frame → user space → graphics frame and rotates the text (verified by render tests for
-  all four `/Rotate` values, landscape pages and offset media boxes).
-- **Editable** text: a hand-built `/FreeText` annotation (`/Contents`, `/DA`, `/DS`, `/NM`) with an
-  `/AP` appearance stream drawn with `XForm` and the same embedded Arial, plus a `/Matrix` for rotated
-  text. `XForm.PdfForm` is internal in PDFsharp 6, so the form's reference is taken from a
-  scratch page it was drawn on (public API only).
-- Form values: `PdfTextField.Text` / `PdfCheckBoxField.Checked`, plus `NeedAppearances`.
+Then, for each page (`PageGeometry.BoxToUser` maps a text box from the base frame to user space,
+including the page's `/Rotate` and the text's own rotation; verified by render tests for all four
+`/Rotate` values, landscape pages and offset media boxes):
+
+- **Flattened** text: one text object per line (`FPDFPageObj_CreateTextObj` +
+  `FPDFPage_GenerateContent`). Helvetica, a standard font that is not embedded and has Arial's widths,
+  when the text fits WinAnsi; otherwise Arial is embedded in full (~580 KB; PDFium does not subset).
+- **Editable** text: a `/FreeText` annotation (`/Contents`, `/DA`, `/DS`, `/NM`, `/M`) whose `/AP`
+  is the text's **glyph outlines** from Arial (`FPDFFont_GetGlyphPath`), filled as paths, so it needs
+  no font resources and looks the same in every viewer. PDFium sets the appearance `/BBox` to `/Rect`
+  in user space, so the paths are drawn in user space. Characters missing from Arial (e.g. CJK)
+  show as boxes.
 - `/Rotate` = page's own rotation + the user's rotation.
 
-The file is written to `<target>.pdfdesk-tmp` and moved over the target (atomic on the same
-volume). Output is flate-compressed, but PDFsharp cannot write object streams, so files that used
-them (e.g. the IRS W-9: 140 KB) grow when saved in place (~265 KB).
+PDFium has no API for document information, so `PdfInfoWriter` appends one incremental update
+(ISO 32000-1 §7.5.6) setting `/Creator`, `/Producer`, `/ModDate` (and `/Title`, `/CreationDate` for
+new documents) on the existing or a new `/Info`. The file is written to `<target>.pdfdesk-tmp` and
+moved over the target (atomic on the same volume).
 
 ### 7.5 Distribution
 
@@ -289,7 +300,6 @@ NuGet figures as of 2026-10-13:
 
 | Package | Version | Total downloads | Maintainer | Last release | Assessment |
 |---|---|---|---|---|---|
-| `PDFsharp` | 6.2.4 | ~73 M | empira GmbH ("PDFsharp Team"), project active since 2005 | 2026-01 | Industry standard for .NET PDF writing; MIT. |
 | `bblanchon.PDFium.Win32` | 157.0.8100 | ~9.4 M | Benoît Blanchon (NuGet-verified prefix) | 2026-10 (tracks Chromium weekly) | Binary build of **Google's PDFium** (the Chrome PDF engine, fuzzed continuously by OSS-Fuzz). Builds run in public GitHub Actions from Chromium sources. Used underneath PDFtoImage and other wrappers. |
 | `CommunityToolkit.Mvvm` | 8.4.2 | ~29 M | Microsoft (.NET Foundation) | 2026-03 | Safe. |
 | `Serilog.Sinks.File` (optional) | 7.0.0 | ~1.2 B | Serilog contributors | 2025-04 | Safe. Optional: a ~50-line own logger avoids the dependency. |
@@ -345,7 +355,7 @@ Mitigations:
 
 | # | Milestone | Content |
 |---|---|---|
-| M0 | Spike (1–2 days) | PDFium render to `WriteableBitmap`; PDFsharp import/rotate/save of 5 real-world PDFs (scanned, encrypted, AcroForm, large); flattened Unicode text; FreeText annotation with `/AP` checked in Acrobat Reader / Edge / Chrome. Confirms Q1/Q2/Q5. |
+| M0 | Spike (1–2 days) | PDFium render to `WriteableBitmap`; PDFsharp (later replaced by PDFium) import/rotate/save of 5 real-world PDFs (scanned, encrypted, AcroForm, large); flattened Unicode text; FreeText annotation with `/AP` checked in Acrobat Reader / Edge / Chrome. Confirms Q1/Q2/Q5. |
 | M1 | Core | Document model, render service + cache, save pipeline, combine logic (natural sort), unit tests. |
 | M2 | Viewer MVP | Main window, open/drag-drop, virtualized viewer, zoom, thumbnails, Save/Save As, dirty tracking. |
 | M3 | Page editing + combine | Drag & drop reorder, multi-select, rotate, delete, undo/redo, Combine dialog. |
