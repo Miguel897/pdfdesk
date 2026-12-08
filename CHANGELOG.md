@@ -10,6 +10,11 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+### Fixed
+
+- **About › Third-party notices** now lists the components bundled with the current PDFium build
+  (adds Google Highway) and no longer repeats part of the FreeType license.
+
 ## [0.4.1] - 2026-10-17
 
 ### Added
