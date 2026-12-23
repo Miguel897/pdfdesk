@@ -102,22 +102,22 @@
       "pdfdesk.core": {
         "type": "Project",
         "dependencies": {
-          "bblanchon.PDFium.Win32": "[160.0.8193, )"
+          "bblanchon.PDFium.Win32": "[161.0.8206, )"
         }
       },
       "bblanchon.PDFium.Win32": {
         "type": "CentralTransitive",
-        "requested": "[160.0.8193, )",
-        "resolved": "160.0.8193",
-        "contentHash": "X/PKlgXjlaOaQ0et8WSfAAXmj+21tCHP1c2MHAZkLJBTd7iyLx+NCd7bgfZhKWZXqZR8HOp6Ao9+MuKexziPZQ=="
+        "requested": "[161.0.8206, )",
+        "resolved": "161.0.8206",
+        "contentHash": "dihY/yir6tgtLGjIZ3SzKsdhoJi9Qhj1/fVOGFiLz83Pr9CT0hVMv81byd/GYqKpmtfSyXY6YMynNgs90fU2uQ=="
       }
     },
     "net10.0-windows7.0/win-x64": {
       "bblanchon.PDFium.Win32": {
         "type": "CentralTransitive",
-        "requested": "[160.0.8193, )",
-        "resolved": "160.0.8193",
-        "contentHash": "X/PKlgXjlaOaQ0et8WSfAAXmj+21tCHP1c2MHAZkLJBTd7iyLx+NCd7bgfZhKWZXqZR8HOp6Ao9+MuKexziPZQ=="
+        "requested": "[161.0.8206, )",
+        "resolved": "161.0.8206",
+        "contentHash": "dihY/yir6tgtLGjIZ3SzKsdhoJi9Qhj1/fVOGFiLz83Pr9CT0hVMv81byd/GYqKpmtfSyXY6YMynNgs90fU2uQ=="
       }
     }
   }

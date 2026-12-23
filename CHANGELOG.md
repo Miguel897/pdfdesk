@@ -47,6 +47,7 @@ as the release notes and fails if it is missing.
 - An encrypted PDF saved on its own keeps its form fields, bookmarks and metadata (it is still saved
   without the password).
 - Files that PDFsharp could not read but PdfDesk could show can now be saved.
+- PDFium updated to chromium/8206 (161.0.8206).
 
 ### Fixed
 
