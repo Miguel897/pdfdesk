@@ -26,6 +26,8 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
 | Fill in forms | Combine the PDFs of a folder |
 |---|---|
 | ![Filling in a form's fields](docs/images/forms.png) | ![The Combine dialog listing the PDFs of a folder](docs/images/combine.png) |
+| **Find text and jump through bookmarks** | **Sign with an image of your signature** |
+| ![Matches of a search highlighted on the page, with the bookmarks tab open](docs/images/find.png) | ![A scanned signature placed on the signature line of a form](docs/images/signature.png) |
 
 The screenshots use fictional sample documents.
 
