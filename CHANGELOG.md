@@ -10,6 +10,8 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
 - **Find text** (Ctrl+F): matches are highlighted on the pages; Enter/F3 and Shift+Enter/Shift+F3 move
@@ -111,7 +113,8 @@ First release.
 - Open password-protected PDFs.
 - Optional "Open with" registration in Explorer.
 
-[Unreleased]: https://github.com/Miguel897/pdfdesk/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Miguel897/pdfdesk/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Miguel897/pdfdesk/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Miguel897/pdfdesk/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Miguel897/pdfdesk/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Miguel897/pdfdesk/compare/v0.2.0...v0.3.0
