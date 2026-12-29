@@ -40,6 +40,16 @@ public partial class ShortcutsWindow : Window
             new([L.T("Shift+T")], L.T("Editable text tool")),
             new(["Esc"], L.T("Finish typing / leave the tool")),
         ]),
+        new(L.T("Selecting and marking"),
+        [
+            new([L.T("Double-click"), L.T("Triple-click")], L.T("Select a word / a line")),
+            new(["Ctrl+A"], L.T("Select all the text")),
+            new(["Ctrl+C"], L.T("Copy the selected text")),
+            new(["H"], L.T("Highlight the selection, or the highlighter tool")),
+            new(["U", "K"], L.T("Underline / strike through the selection")),
+            new(["P"], L.T("Pen: draw on the page")),
+            new(["Ctrl+V"], L.T("Paste an image onto the page")),
+        ]),
         new(L.T("Find"),
         [
             new(["Ctrl+F"], L.T("Find text")),

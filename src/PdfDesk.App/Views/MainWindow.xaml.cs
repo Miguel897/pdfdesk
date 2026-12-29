@@ -169,11 +169,15 @@ public partial class MainWindow : Window
                 }
 
                 break;
-            case nameof(MainViewModel.Tool):
-                Viewer.Cursor = ViewModel.Tool == ToolMode.None ? null : Cursors.IBeam;
-                break;
             case nameof(MainViewModel.HasBookmarks):
-                if (!ViewModel.HasBookmarks)
+                if (!ViewModel.HasBookmarks && BookmarksTab.IsSelected)
+                {
+                    SideTabs.SelectedIndex = 0;
+                }
+
+                break;
+            case nameof(MainViewModel.HasAnnotations):
+                if (!ViewModel.HasAnnotations && AnnotationsTab.IsSelected)
                 {
                     SideTabs.SelectedIndex = 0;
                 }
@@ -345,7 +349,7 @@ public partial class MainWindow : Window
     /// <summary>Commits whatever is being typed by moving focus out of the page.</summary>
     private void FlushEdits()
     {
-        if (Keyboard.FocusedElement is TextBox box && box.IsDescendantOf(Viewer))
+        if (Keyboard.FocusedElement is TextBox box && (box == NoteBox || box.IsDescendantOf(Viewer)))
         {
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
             Viewer.Focus();
@@ -361,7 +365,7 @@ public partial class MainWindow : Window
 
         ViewModel.SetCurrentPageFromScroll(ViewModel.Pages.IndexOf(page));
         ViewModel.SelectImage(null);
-        if (ViewModel.Tool != ToolMode.None)
+        if (ViewModel.Tool is ToolMode.Text or ToolMode.EditableText)
         {
             var position = e.GetPosition(root);
             FlushEdits();
@@ -370,8 +374,7 @@ public partial class MainWindow : Window
         else
         {
             FlushEdits();
-            ViewModel.SelectOverlay(null);
-            Viewer.Focus();
+            BeginPageDrag(root, page, e);
         }
 
         e.Handled = true;
@@ -885,6 +888,9 @@ public partial class MainWindow : Window
             (true, false, Key.S) => vm.SaveCommand,
             (true, true, Key.S) => vm.SaveAsCommand,
             (true, false, Key.P) => vm.PrintCommand,
+            (true, false, Key.C) when !typing && (vm.HasTextSelection || vm.HasSelectedMarkupText) => vm.CopyTextCommand,
+            (true, false, Key.V) when !typing => vm.PasteCommand,
+            (true, false, Key.A) when !typing && !Thumbs.IsKeyboardFocusWithin && vm.HasDocument => vm.SelectAllTextCommand,
             (true, false, Key.D) when !typing => vm.DuplicatePagesCommand,
             (true, false, Key.Z) when !typing => vm.UndoCommand,
             (true, false, Key.Y) or (true, true, Key.Z) when !typing => vm.RedoCommand,
@@ -904,17 +910,33 @@ public partial class MainWindow : Window
             var alt = modifiers.HasFlag(ModifierKeys.Alt);
             command = (alt, shift, key) switch
             {
-                (false, false, Key.Delete) => vm.HasSelectedImage && Viewer.IsKeyboardFocused ? vm.DeleteImageCommand
+                (false, false, Key.Delete) => vm.HasSelectedMarkup && !Thumbs.IsKeyboardFocusWithin ? vm.DeleteMarkupCommand
+                    : vm.HasSelectedImage && Viewer.IsKeyboardFocused ? vm.DeleteImageCommand
                     : vm.HasSelectedOverlay && Viewer.IsKeyboardFocused ? vm.DeleteOverlayCommand : vm.DeletePagesCommand,
                 (true, false, Key.Up) => vm.MoveUpCommand,
                 (true, false, Key.Down) => vm.MoveDownCommand,
                 (false, _, Key.Escape) => vm.CancelToolCommand,
+                (false, false, Key.H) when vm.HasTextSelection => vm.HighlightCommand,
+                (false, false, Key.U) when vm.HasTextSelection => vm.UnderlineCommand,
+                (false, false, Key.K) when vm.HasTextSelection => vm.StrikeOutCommand,
                 (false, false, Key.PageDown) => vm.NextPageCommand,
                 (false, false, Key.PageUp) => vm.PreviousPageCommand,
                 (false, false, Key.Home) => vm.FirstPageCommand,
                 (false, false, Key.End) => vm.LastPageCommand,
                 _ => null,
             };
+
+            if (command is null && !alt && !shift && key is (Key.H or Key.P) && vm.HasDocument)
+            {
+                vm.Tool = (key, vm.Tool) switch
+                {
+                    (Key.H, not ToolMode.Highlight) => ToolMode.Highlight,
+                    (Key.P, not ToolMode.Pen) => ToolMode.Pen,
+                    _ => ToolMode.None,
+                };
+                e.Handled = true;
+                return;
+            }
 
             if (command is null && !alt && key == Key.T && vm.HasDocument)
             {

@@ -21,6 +21,8 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
   - **Editable text** saves it as a standard annotation that Acrobat, Edge, etc. can still move and edit.
   - **Image** places a picture on the page, e.g. a scanned signature (transparent PNGs stay transparent); drag to move, corner to resize.
   - Fillable PDFs: text fields and checkboxes are highlighted and can be typed into or ticked. Optionally **flatten** them when saving so they can no longer be changed.
+- **Select and copy** text, **highlight**, **underline** or **strike through** it, and add **notes**; a tab lists all the annotations.
+- **Draw** with the pen (or sign by hand), rectangles and arrows. Marks are standard PDF annotations and can be edited again after reopening the file.
 - **Print** all pages, the selected ones or a range (Ctrl+P), unsaved changes included.
 - In **English and Spanish** (follows Windows, or ⋯ › Language), with **light and dark** themes.
 - Opens password-protected PDFs (asks for the password).
@@ -71,6 +73,10 @@ This is registered for your user only (no admin). If you move `PdfDesk.exe`, use
 | Open | Ctrl+O, drop a PDF on the window, or Explorer "Open with" |
 | Save / Save as a copy | Ctrl+S / Ctrl+Shift+S (a combined document asks for a name on first save) |
 | Print | Ctrl+P |
+| Select text | Drag, double-click (word), triple-click (line), Ctrl+A; Ctrl+C copies |
+| Mark the selected text | H highlight, U underline, K strike through |
+| Highlighter / pen | H / P |
+| Paste an image | Ctrl+V |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Move pages | Drag thumbnails, or Alt+↑ / Alt+↓ |
 | Rotate / duplicate / delete pages | Toolbar buttons, Ctrl+D, Del, or right-click a thumbnail (selected pages, or the current page) |

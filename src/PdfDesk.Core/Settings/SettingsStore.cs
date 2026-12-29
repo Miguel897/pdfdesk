@@ -35,6 +35,15 @@ public sealed class AppSettings
 
     public string DefaultColor { get; set; } = "#000000";
 
+    public string HighlightColor { get; set; } = "#FFE14D";
+
+    public string UnderlineColor { get; set; } = "#CC0000";
+
+    public string PenColor { get; set; } = "#0033CC";
+
+    /// <summary>Line width of drawings in points.</summary>
+    public double PenWidth { get; set; } = 2;
+
     public string DateFormat { get; set; } = "dd/MM/yyyy";
 
     public double ThumbnailWidth { get; set; } = 110;

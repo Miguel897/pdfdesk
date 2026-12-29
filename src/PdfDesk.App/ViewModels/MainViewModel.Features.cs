@@ -299,6 +299,11 @@ public sealed partial class MainViewModel
         }
 
         App.Settings.LastImageFolder = Path.GetDirectoryName(path);
+        PlaceImage(page, image);
+    }
+
+    private void PlaceImage(PageViewModel page, ImageFile image)
+    {
         FlushEdits?.Invoke();
 
         // Upright on screen, centred on the page as displayed, at most 150 pt wide (or its natural size).
@@ -325,6 +330,8 @@ public sealed partial class MainViewModel
         {
             image.IsSelected = true;
             SelectOverlay(null);
+            SelectMarkup(null, null);
+            ClearSelection();
         }
 
         SelectedImage = image;

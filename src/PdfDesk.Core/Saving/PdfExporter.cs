@@ -102,6 +102,7 @@ public static class PdfExporter
             foreach (var source in state.Pages.Select(p => p.SourceId).Distinct().Select(id => sources.First(s => s.Id == id)))
             {
                 loaded[source.Id] = PdfiumDocument.Load(source.Bytes, source.Password);
+                RemoveOwnAnnotations(loaded[source.Id].Document, source);
                 FillForm(loaded[source.Id].Document, source, state);
             }
 
@@ -116,6 +117,7 @@ public static class PdfExporter
                 if (mainCopy.Document == 0)
                 {
                     mainCopy = PdfiumDocument.Load(main.Bytes, main.Password);
+                    RemoveOwnAnnotations(mainCopy.Document, main);
                     FillForm(mainCopy.Document, main, state);
                 }
 
@@ -145,6 +147,7 @@ public static class PdfExporter
                 (info["Title"], info["Author"], info["Subject"], info["Keywords"]) = (edited.Title, edited.Author, edited.Subject, edited.Keywords);
             }
 
+            // Before adding PdfDesk's own annotations: those stay editable.
             if (state.FlattenForms)
             {
                 FlattenPages(output);
@@ -240,6 +243,20 @@ public static class PdfExporter
         }
     }
 
+    /// <summary>Drops the annotations that the document state holds as editable objects; <see cref="EditPage"/> writes them again.</summary>
+    private static void RemoveOwnAnnotations(nint document, SourceFile source)
+    {
+        foreach (var pageIndex in source.OwnAnnotations.Select(a => a.PageIndex))
+        {
+            var page = PdfiumNative.FPDF_LoadPage(document, pageIndex);
+            if (page != 0)
+            {
+                OwnAnnotations.Take(page, pageIndex, source.Geometry[pageIndex]);
+                PdfiumNative.FPDF_ClosePage(page);
+            }
+        }
+    }
+
     private static void FillForm(nint document, SourceFile source, DocumentState state)
     {
         var values = state.FormValues.Where(kv => kv.Key.SourceId == source.Id).ToDictionary(kv => kv.Key.Name, kv => kv.Value);
@@ -301,6 +318,16 @@ public static class PdfExporter
                 {
                     throw new PdfSaveException(L.T("The text or images on page {0} could not be written.", index + 1));
                 }
+            }
+
+            foreach (var markup in item.Markups)
+            {
+                OwnAnnotations.Write(page, geometry, markup);
+            }
+
+            if (item.Markups.Any(m => m.Kind == MarkupKind.Highlight))
+            {
+                OwnAnnotations.GenerateAppearances(page);
             }
 
             foreach (var overlay in item.Overlays.Where(o => o.Kind == TextKind.Annotation && o.Text.Length > 0))
@@ -417,6 +444,7 @@ public static class PdfExporter
         var color = ParseColor(overlay.Color);
         var size = overlay.FontSize.ToString("0.##", CultureInfo.InvariantCulture);
 
+        var date = PdfInfoWriter.Date(DateTimeOffset.Now);
         var annot = PdfiumNative.FPDFPage_CreateAnnot(page, PdfiumNative.AnnotFreeText);
         if (annot == 0)
         {
@@ -432,7 +460,8 @@ public static class PdfExporter
                 && PdfiumNative.FPDFAnnot_SetStringValue(annot, "DA", string.Create(CultureInfo.InvariantCulture,
                     $"/Helv {size} Tf {color.R / 255.0:0.###} {color.G / 255.0:0.###} {color.B / 255.0:0.###} rg"))
                 && PdfiumNative.FPDFAnnot_SetStringValue(annot, "DS", $"font: Helvetica,sans-serif {size}pt; color:{overlay.Color}")
-                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "M", PdfInfoWriter.Date(DateTimeOffset.Now))
+                && PdfiumNative.FPDFAnnot_SetStringValue(annot, "M", date)
+                && OwnAnnotations.Remember(annot, geometry, overlay, box, date)
                 && PdfiumNative.FPDFAnnot_SetFlags(annot, 4) // print
                 && PdfiumNative.FPDFAnnot_SetBorder(annot, 0, 0, 0)
 
@@ -449,7 +478,7 @@ public static class PdfExporter
         }
     }
 
-    private static (byte R, byte G, byte B) ParseColor(string color)
+    internal static (byte R, byte G, byte B) ParseColor(string color)
     {
         var hex = color.TrimStart('#');
         return hex.Length == 6 && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v)

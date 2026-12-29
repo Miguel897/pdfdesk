@@ -19,6 +19,10 @@ public enum ToolMode
     None,
     Text,
     EditableText,
+    Highlight,
+    Pen,
+    Rectangle,
+    Arrow,
 }
 
 public enum ZoomMode
@@ -113,11 +117,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public partial ZoomMode ZoomMode { get; private set; } = ZoomMode.FitWidth;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTextTool), nameof(IsEditableTextTool), nameof(ShowTextStyle))]
+    [NotifyPropertyChangedFor(nameof(IsTextTool), nameof(IsEditableTextTool), nameof(ShowTextStyle),
+        nameof(IsHighlightTool), nameof(IsPenTool), nameof(IsRectangleTool), nameof(IsArrowTool))]
     public partial ToolMode Tool { get; set; }
 
     partial void OnToolChanged(ToolMode value)
     {
+        if (value != ToolMode.None)
+        {
+            ClearSelection();
+            SelectMarkup(null, null);
+        }
+
+        NotifyMarkup();
         foreach (var page in Pages)
         {
             page.NotifyToolChanged();
@@ -153,7 +165,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool HasSelectedOverlay => SelectedOverlay is not null;
 
     /// <summary>Font size, color and text box buttons are shown only while they apply to something.</summary>
-    public bool ShowTextStyle => Tool != ToolMode.None || HasSelectedOverlay;
+    public bool ShowTextStyle => IsTypingTool || HasSelectedOverlay;
 
     /// <summary>Font size of the selected text box, or the default for new ones.</summary>
     public double CurrentFontSize
@@ -291,6 +303,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _document = document;
         _document.Changed += OnDocumentChanged;
         CloseSearch();
+        ClearSelection();
+        SelectMarkup(null, null);
         SelectedIds.Clear();
         SelectedOverlay = null;
         SelectedImage = null;
@@ -327,6 +341,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (!list.SequenceEqual(Pages))
         {
+            ClearSelection();
             Pages.ReplaceAll(list);
             SelectedIds.IntersectWith(list.Select(p => p.Id));
             if (SelectedOverlay is { } overlay && !list.Contains(overlay.Page))
@@ -348,6 +363,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         RebuildBookmarks();
+        RefreshMarkup();
         OnPropertyChanged(nameof(FlattenForms));
 
         UpdateCurrentFlags();
@@ -905,7 +921,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public OverlayViewModel? CreateOverlayAt(PageViewModel page, double x, double y)
     {
-        if (Tool == ToolMode.None)
+        if (!IsTypingTool)
         {
             return null;
         }
@@ -942,9 +958,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             overlay.IsSelected = true;
             SelectImage(null);
+            SelectMarkup(null, null);
+            ClearSelection();
         }
 
         SelectedOverlay = overlay;
+        NotifyMarkup();
     }
 
     /// <summary>Writes a text box into the document state (adds, updates or removes it).</summary>
@@ -1029,6 +1048,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         FlushEdits?.Invoke();
         SelectOverlay(null);
         SelectImage(null);
+        SelectMarkup(null, null);
+        ClearSelection();
     }
 
     public void Dispose() => _document.Dispose();

@@ -35,6 +35,7 @@ public sealed class SourceFile : IDisposable
         Links = structure.Links;
         Outline = structure.Outline;
         Info = structure.Info;
+        OwnAnnotations = structure.OwnAnnotations;
         try
         {
             FormFields = FormFieldReader.Read(structure.Widgets, structure.Geometry);
@@ -74,6 +75,9 @@ public sealed class SourceFile : IDisposable
     public IReadOnlyList<PdfBookmark> Outline { get; }
 
     public DocumentInfo Info { get; }
+
+    /// <summary>Editable text and marks saved by PdfDesk; <see cref="Bytes"/> still contains them.</summary>
+    public IReadOnlyList<OwnPageAnnotations> OwnAnnotations { get; }
 
     /// <summary>
     /// Opens a PDF or an image (see <see cref="ImageFile.Extensions"/>). Throws <see cref="PdfOpenException"/>

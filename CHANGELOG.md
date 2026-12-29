@@ -14,6 +14,17 @@ as the release notes and fails if it is missing.
 
 - **Spanish**: PdfDesk is shown in Spanish when Windows is, and in English otherwise. **⋯ › Language**
   chooses one or the other.
+- **Select and copy text**: drag over it (also across pages), double-click a word, triple-click a line, or
+  Ctrl+A; Ctrl+C copies.
+- **Highlight, underline and strike through** the selected text in several colors, or drag with the
+  **highlighter** (H). All the results of a search can be highlighted at once.
+- **Draw on pages**: pen (P) for signing or writing by hand, rectangles and arrows, with color and line
+  width. Drag a drawing to move it, Del to delete it.
+- **Notes** on any mark, and an **Annotations** tab that lists the marks of the document, jumps to them and
+  copies their texts and notes.
+- **Edit again after reopening**: editable text, marks and drawings saved by PdfDesk can be changed or deleted
+  when the file is opened again. They are standard PDF annotations, so other programs show them too.
+- **Paste an image** (Ctrl+V), e.g. a screenshot or a signature, onto the page.
 - **Print** (Ctrl+P): all pages, the current one, the selected ones or a range, including unsaved changes.
   Pages keep their real size and are only shrunk when larger than the paper.
 - **Duplicate page** (Ctrl+D): copies the selected pages with the text and images added to them.
@@ -24,6 +35,8 @@ as the release notes and fails if it is missing.
 
 - New look with the Windows 11 style. Font size, color and the other text box buttons now float over the
   page, and only while a text tool or text box is active.
+- The side tabs show icons, to make room for the annotations.
+- **Flatten form fields when saving** no longer flattens editable text saved earlier by PdfDesk.
 
 ## [0.5.0] - 2026-12-23
 
