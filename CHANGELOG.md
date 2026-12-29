@@ -10,6 +10,8 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 ### Added
 
 - **Spanish**: PdfDesk is shown in Spanish when Windows is, and in English otherwise. **⋯ › Language**
@@ -141,7 +143,8 @@ First release.
 - Open password-protected PDFs.
 - Optional "Open with" registration in Explorer.
 
-[Unreleased]: https://github.com/Miguel897/pdfdesk/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Miguel897/pdfdesk/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Miguel897/pdfdesk/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Miguel897/pdfdesk/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Miguel897/pdfdesk/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Miguel897/pdfdesk/compare/v0.3.0...v0.4.0
