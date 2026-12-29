@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core;
 using PdfDesk.Core.Model;
 using PdfDesk.Core.Pdfium;
@@ -24,6 +25,7 @@ public sealed partial class PageViewModel : ObservableObject
     private CancellationTokenSource? _imageRender;
     private double _imagePixelsPerPoint;
     private bool _thumbnailRequested;
+    private Task? _textRead;
 
     public PageViewModel(MainViewModel owner, SourceFile source, PageItem item)
     {
@@ -62,7 +64,7 @@ public sealed partial class PageViewModel : ObservableObject
 
     public double RotatedHeight => Item.Rotation % 2 == 0 ? BaseHeight : BaseWidth;
 
-    public string ToolTip => $"{Source.FileName} · page {Item.PageIndex + 1}";
+    public string ToolTip => L.T("{0} · page {1}", Source.FileName, Item.PageIndex + 1);
 
     public ObservableCollection<OverlayViewModel> Overlays { get; } = [];
 
@@ -90,6 +92,22 @@ public sealed partial class PageViewModel : ObservableObject
     [ObservableProperty]
     public partial ImageSource? Thumbnail { get; private set; }
 
+    /// <summary>Characters and their positions; null until <see cref="EnsureTextAsync"/> has read them.</summary>
+    public PageText? Text { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Markup> Markups { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial Markup? SelectedMarkup { get; set; }
+
+    /// <summary>The mark being drawn or moved, not yet in the document.</summary>
+    [ObservableProperty]
+    public partial Markup? Draft { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PdfBox> SelectionBoxes { get; set; } = [];
+
     [ObservableProperty]
     public partial bool IsCurrent { get; set; }
 
@@ -106,9 +124,28 @@ public sealed partial class PageViewModel : ObservableObject
 
         SyncOverlays(item.Overlays);
         SyncImages(item.Images);
+        Markups = item.Markups;
+        SelectedMarkup = SelectedMarkup is { } selected ? item.Markups.Find(m => m.Id == selected.Id) : null;
         foreach (var field in Fields)
         {
             field.Refresh(state);
+        }
+    }
+
+    /// <summary>The topmost mark at a base-frame point.</summary>
+    public Markup? MarkupAt(double x, double y, double tolerance) => Markups.LastOrDefault(m => m.Hit(x, y, tolerance));
+
+    public Task EnsureTextAsync() => _textRead ??= ReadTextAsync();
+
+    private async Task ReadTextAsync()
+    {
+        try
+        {
+            Text = await Source.Pdfium.ReadTextAsync(Item.PageIndex, Source.Geometry[Item.PageIndex]);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Reading the text of page {Item.PageIndex + 1} of {Source.FileName} failed", ex);
         }
     }
 
@@ -132,6 +169,7 @@ public sealed partial class PageViewModel : ObservableObject
             if (!cancel.IsCancellationRequested)
             {
                 Image = ToImage(bitmap);
+                _ = EnsureTextAsync(); // after the picture, so that scrolling stays fast
             }
         }
         catch (OperationCanceledException)

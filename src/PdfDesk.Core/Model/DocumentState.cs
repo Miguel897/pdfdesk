@@ -57,6 +57,8 @@ public sealed record PageItem(
 {
     public ImmutableList<ImageOverlay> Images { get; init; } = [];
 
+    public ImmutableList<Markup> Markups { get; init; } = [];
+
     public static PageItem Create(int sourceId, int pageIndex) =>
         new(Guid.NewGuid(), sourceId, pageIndex, 0, []);
 }

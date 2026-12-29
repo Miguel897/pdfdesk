@@ -21,6 +21,11 @@ internal static unsafe partial class PdfiumNative
 
     // Annotation subtypes.
     public const int AnnotFreeText = 3;
+    public const int AnnotSquare = 5;
+    public const int AnnotHighlight = 9;
+    public const int AnnotUnderline = 10;
+    public const int AnnotStrikeOut = 12;
+    public const int AnnotInk = 15;
     public const int AnnotWidget = 20;
 
     // Form field types (FPDF_FORMFIELD_*).
@@ -46,6 +51,19 @@ internal static unsafe partial class PdfiumNative
         public float Top;
         public float Right;
         public float Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PointF
+    {
+        public float X;
+        public float Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct QuadPoints
+    {
+        public float X1, Y1, X2, Y2, X3, Y3, X4, Y4;
     }
 
     /// <summary>FPDF_FILEWRITE (version 1) followed by a GC handle to the target stream.</summary>
@@ -240,6 +258,24 @@ internal static unsafe partial class PdfiumNative
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FPDFAnnot_SetAP(nint annot, int appearanceMode, string? value);
 
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFPage_RemoveAnnot(nint page, int index);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFAnnot_SetColor(nint annot, int colorType, uint r, uint g, uint b, uint a);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFAnnot_AppendAttachmentPoints(nint annot, in QuadPoints quad);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFAnnot_AddInkStroke(nint annot, PointF[] points, nuint count);
+
+    [LibraryImport(Lib)]
+    public static partial uint FPDFAnnot_GetStringValue(nint annot, [MarshalAs(UnmanagedType.LPStr)] string key, nint buffer, uint length);
+
     // Forms.
     [LibraryImport(Lib)]
     public static partial nint FPDFDOC_InitFormFillEnvironment(nint document, nint formInfo);
@@ -365,6 +401,19 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Lib)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FPDFText_GetRect(nint textPage, int rectIndex, out double left, out double top, out double right, out double bottom);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_CountChars(nint textPage);
+
+    [LibraryImport(Lib)]
+    public static partial uint FPDFText_GetUnicode(nint textPage, int index);
+
+    [LibraryImport(Lib)]
+    public static partial int FPDFText_IsGenerated(nint textPage, int index);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFText_GetLooseCharBox(nint textPage, int index, out RectF rect);
 
     // Bookmarks, links, actions.
     [LibraryImport(Lib)]

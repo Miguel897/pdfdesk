@@ -16,6 +16,12 @@ public sealed class AppSettings
 
     public bool WindowMaximized { get; set; }
 
+    /// <summary>"en", "es" or "auto" (the language of Windows).</summary>
+    public string Language { get; set; } = "auto";
+
+    /// <summary>"light", "dark" or "auto" (the app mode of Windows).</summary>
+    public string Theme { get; set; } = "auto";
+
     public string? LastFolder { get; set; }
 
     /// <summary>Folder of the last image placed on a page (signatures are usually kept together).</summary>
@@ -28,6 +34,15 @@ public sealed class AppSettings
     public double DefaultFontSize { get; set; } = 11;
 
     public string DefaultColor { get; set; } = "#000000";
+
+    public string HighlightColor { get; set; } = "#FFE14D";
+
+    public string UnderlineColor { get; set; } = "#CC0000";
+
+    public string PenColor { get; set; } = "#0033CC";
+
+    /// <summary>Line width of drawings in points.</summary>
+    public double PenWidth { get; set; } = 2;
 
     public string DateFormat { get; set; } = "dd/MM/yyyy";
 

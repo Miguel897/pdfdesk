@@ -23,6 +23,23 @@ public class PageOperationsTests
     }
 
     [Fact]
+    public void Duplicate_CopiesPagesWithEdits_AfterTheSelection()
+    {
+        var state = State(4);
+        state = PageOperations.Rotate(state, Ids(state, 0), 1);
+        state = PageOperations.AddOverlay(state, state.Pages[0].Id, new TextOverlay(Guid.NewGuid(), TextKind.Annotation, 10, 20, 0, "Hi", 11, "#000000"));
+
+        var result = PageOperations.Duplicate(state, Ids(state, 0, 2));
+
+        Assert.Equal([0, 1, 2, 0, 2, 3], Order(result));
+        Assert.Equal(1, result.Pages[3].Rotation);
+        Assert.Equal("Hi", result.Pages[3].Overlays.Single().Text);
+        Assert.Equal(6, result.Pages.Select(p => p.Id).Distinct().Count());
+        Assert.NotEqual(result.Pages[0].Overlays[0].Id, result.Pages[3].Overlays[0].Id); // annotations need their own name
+        Assert.Same(state, PageOperations.Duplicate(state, new HashSet<Guid>()));
+    }
+
+    [Fact]
     public void Keep_KeepsDocumentOrderEditsAndFormValues()
     {
         var overlay = new TextOverlay(Guid.NewGuid(), TextKind.Flattened, 10, 20, 0, "Hi", 11, "#000000");

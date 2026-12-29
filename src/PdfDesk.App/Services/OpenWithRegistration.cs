@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using PdfDesk.Core.Localization;
 
 namespace PdfDesk.App.Services;
 
@@ -30,7 +31,7 @@ public static partial class OpenWithRegistration
 
         using (var progId = Registry.CurrentUser.CreateSubKey($@"{Classes}\{ProgId}"))
         {
-            progId.SetValue(null, "PDF document (PdfDesk)");
+            progId.SetValue(null, L.T("PDF document (PdfDesk)"));
             using var icon = progId.CreateSubKey("DefaultIcon");
             icon.SetValue(null, $"\"{ExePath}\",0");
             using var open = progId.CreateSubKey(@"shell\open\command");

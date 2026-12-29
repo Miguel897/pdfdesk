@@ -1,4 +1,5 @@
 using PdfDesk.Core.Images;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Pdfium;
 
 namespace PdfDesk.Core.Model;
@@ -34,6 +35,7 @@ public sealed class SourceFile : IDisposable
         Links = structure.Links;
         Outline = structure.Outline;
         Info = structure.Info;
+        OwnAnnotations = structure.OwnAnnotations;
         try
         {
             FormFields = FormFieldReader.Read(structure.Widgets, structure.Geometry);
@@ -52,7 +54,7 @@ public sealed class SourceFile : IDisposable
     /// <summary>The file's path; empty for a blank page.</summary>
     public string Path { get; }
 
-    public string FileName => Kind == SourceKind.Blank ? "Blank page" : System.IO.Path.GetFileName(Path);
+    public string FileName => Kind == SourceKind.Blank ? L.T("Blank page") : System.IO.Path.GetFileName(Path);
 
     public byte[] Bytes { get; }
 
@@ -73,6 +75,9 @@ public sealed class SourceFile : IDisposable
     public IReadOnlyList<PdfBookmark> Outline { get; }
 
     public DocumentInfo Info { get; }
+
+    /// <summary>Editable text and marks saved by PdfDesk; <see cref="Bytes"/> still contains them.</summary>
+    public IReadOnlyList<OwnPageAnnotations> OwnAnnotations { get; }
 
     /// <summary>
     /// Opens a PDF or an image (see <see cref="ImageFile.Extensions"/>). Throws <see cref="PdfOpenException"/>

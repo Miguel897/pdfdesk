@@ -2,12 +2,15 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PdfDesk.App.Services;
 using PdfDesk.Core;
 using PdfDesk.Core.Images;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Model;
 using PdfDesk.Core.Pdfium;
 using PdfDesk.Core.Saving;
@@ -45,8 +48,8 @@ public sealed partial class MainViewModel
         {
             Apply(s => PageOperations.SetFlattenForms(s, value));
             Status = value
-                ? "Form fields and comments will be turned into plain page content when saving"
-                : "Form fields stay fillable when saving";
+                ? L.T("Form fields and comments will be turned into plain page content when saving")
+                : L.T("Form fields stay fillable when saving");
         }
     }
 
@@ -119,7 +122,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        SearchStatus = "Searching…";
+        SearchStatus = L.T("Searching…");
         try
         {
             await Task.Delay(250, cancel.Token); // wait for the user to stop typing
@@ -150,10 +153,10 @@ public sealed partial class MainViewModel
                     GoToMatch(FirstMatchFrom(CurrentPageIndex));
                 }
 
-                SearchStatus = CurrentMatch < 0 ? "Searching…" : MatchText();
+                SearchStatus = CurrentMatch < 0 ? L.T("Searching…") : MatchText();
             }
 
-            SearchStatus = _matches.Count == 0 ? (DocumentHasText() ? "No results" : "No text in this document") : MatchText();
+            SearchStatus = _matches.Count == 0 ? (DocumentHasText() ? L.T("No results") : L.T("No text in this document")) : MatchText();
         }
         catch (OperationCanceledException)
         {
@@ -161,7 +164,7 @@ public sealed partial class MainViewModel
         catch (Exception ex)
         {
             Log.Error("Search failed", ex);
-            SearchStatus = "Search failed";
+            SearchStatus = L.T("Search failed");
         }
     }
 
@@ -171,7 +174,7 @@ public sealed partial class MainViewModel
         return index < 0 ? 0 : index;
     }
 
-    private string MatchText() => $"{CurrentMatch + 1} of {_matches.Count}";
+    private string MatchText() => L.T("{0} of {1}", CurrentMatch + 1, _matches.Count);
 
     private bool DocumentHasText() => Pages.Any(p => p.Source.Kind == SourceKind.Pdf);
 
@@ -213,7 +216,7 @@ public sealed partial class MainViewModel
             .Where(s => s.Outline.Count > 0).ToList();
 
         BookmarkViewModel Map(SourceFile source, PdfBookmark b) =>
-            new(b.Title.Length > 0 ? b.Title : "(untitled)",
+            new(b.Title.Length > 0 ? b.Title : L.T("(untitled)"),
                 b.PageIndex >= 0 && position.TryGetValue((source.Id, b.PageIndex), out var n) ? n : null,
                 [.. b.Children.Select(c => Map(source, c))]);
 
@@ -252,7 +255,7 @@ public sealed partial class MainViewModel
                 .FirstOrDefault(x => x.p.Source == page.Source && x.p.Item.PageIndex == target, (null!, -1)).Item2;
             if (index < 0)
             {
-                Status = "That page is not in this document";
+                Status = L.T("That page is not in this document");
                 return;
             }
 
@@ -262,11 +265,11 @@ public sealed partial class MainViewModel
         {
             if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed) || parsed.Scheme is not ("http" or "https" or "mailto"))
             {
-                _dialogs.ShowInfo($"PdfDesk only opens web and e-mail links.\n\n{uri}");
+                _dialogs.ShowInfo(L.T("PdfDesk only opens web and e-mail links.\n\n{0}", uri));
                 return;
             }
 
-            if (_dialogs.Confirm($"Open this link?\n\n{parsed.AbsoluteUri}"))
+            if (_dialogs.Confirm(L.T("Open this link?\n\n{0}", parsed.AbsoluteUri)))
             {
                 Process.Start(new ProcessStartInfo(parsed.AbsoluteUri) { UseShellExecute = true });
             }
@@ -296,6 +299,11 @@ public sealed partial class MainViewModel
         }
 
         App.Settings.LastImageFolder = Path.GetDirectoryName(path);
+        PlaceImage(page, image);
+    }
+
+    private void PlaceImage(PageViewModel page, ImageFile image)
+    {
         FlushEdits?.Invoke();
 
         // Upright on screen, centred on the page as displayed, at most 150 pt wide (or its natural size).
@@ -308,7 +316,7 @@ public sealed partial class MainViewModel
         var model = new ImageOverlay(Guid.NewGuid(), x, y, width, height, rotation, image);
         _document.Apply(s => PageOperations.AddImage(s, page.Id, model));
         SelectImage(page.Images.FirstOrDefault(i => i.Id == model.Id));
-        Status = "Drag the image to move it, or its corner to resize it. Del removes it.";
+        Status = L.T("Drag the image to move it, or its corner to resize it. Del removes it.");
     }
 
     public void SelectImage(ImageOverlayViewModel? image)
@@ -322,6 +330,8 @@ public sealed partial class MainViewModel
         {
             image.IsSelected = true;
             SelectOverlay(null);
+            SelectMarkup(null, null);
+            ClearSelection();
         }
 
         SelectedImage = image;
@@ -355,7 +365,7 @@ public sealed partial class MainViewModel
         var blank = await _document.AddBlankPageAsync(current.RotatedWidth, current.RotatedHeight);
         _document.Apply(s => PageOperations.Insert(s, at, [blank]));
         ScrollToPage(at);
-        Status = "Inserted a blank page";
+        Status = L.T("Inserted a blank page");
     }
 
     [RelayCommand]
@@ -369,7 +379,7 @@ public sealed partial class MainViewModel
         Apply(s => PageNumbering.Apply(s, options,
             item => _document.GetSource(item.SourceId).Pdfium.PageSizes[item.PageIndex],
             PdfExporter.MeasureText));
-        Status = $"Added page numbers to {Pages.Count} page(s) — they are normal text boxes; Ctrl+Z to undo";
+        Status = L.N(Pages.Count, "Added page numbers to {0} page — they are normal text boxes; Ctrl+Z to undo", "Added page numbers to {0} pages — they are normal text boxes; Ctrl+Z to undo");
     }
 
     [RelayCommand]
@@ -383,7 +393,7 @@ public sealed partial class MainViewModel
 
         FlushEdits?.Invoke();
         var numbers = Pages.Select((p, i) => (p, i)).Where(x => targets.Contains(x.p.Id)).Select(x => x.i + 1).ToList();
-        var suggested = numbers.Count == 1 ? $"{OutputBaseName()}_page{numbers[0]}.png" : $"{OutputBaseName()}.png";
+        var suggested = numbers.Count == 1 ? L.T("{0}_page{1}", OutputBaseName(), numbers[0]) + ".png" : $"{OutputBaseName()}.png";
         if (_dialogs.AskImageSavePath(OutputFolder(), suggested) is not { } target)
         {
             return;
@@ -392,9 +402,9 @@ public sealed partial class MainViewModel
         var jpeg = Path.GetExtension(target).ToLowerInvariant() is ".jpg" or ".jpeg";
         var files = numbers.Count == 1
             ? [target]
-            : numbers.Select(n => Path.Combine(Path.GetDirectoryName(target)!, $"{Path.GetFileNameWithoutExtension(target)}_page{n}{Path.GetExtension(target)}")).ToList();
+            : numbers.Select(n => Path.Combine(Path.GetDirectoryName(target)!, L.T("{0}_page{1}", Path.GetFileNameWithoutExtension(target), n) + Path.GetExtension(target))).ToList();
         var existing = numbers.Count > 1 ? files.Count(File.Exists) : 0;
-        if (existing > 0 && !_dialogs.Confirm($"{existing} of the {files.Count} image files already exist. Replace them?"))
+        if (existing > 0 && !_dialogs.Confirm(L.T("{0} of the {1} image files already exist. Replace them?", existing, files.Count)))
         {
             return;
         }
@@ -422,16 +432,73 @@ public sealed partial class MainViewModel
                     File.Move(temp, files[i], overwrite: true);
                 }
             });
-            Status = numbers.Count == 1 ? $"Saved {Path.GetFileName(target)}" : $"Saved {files.Count} images to {Path.GetFileName(Path.GetDirectoryName(target))}";
+            Status = numbers.Count == 1 ? L.T("Saved {0}", Path.GetFileName(target)) : L.T("Saved {0} images to {1}", files.Count, Path.GetFileName(Path.GetDirectoryName(target)));
         }
         catch (Exception ex) when (ex is PdfSaveException or IOException or UnauthorizedAccessException)
         {
             Log.Error("Export as images failed", ex);
-            _dialogs.ShowError("The images could not be saved: " + ex.Message);
+            _dialogs.ShowError(L.T("The images could not be saved: {0}", ex.Message));
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    // ---------------------------------------------------------------- printing
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPrint))]
+    public partial bool IsPrinting { get; set; }
+
+    public bool CanPrint => HasDocument && !IsPrinting;
+
+    /// <summary>Prints the document as it is on screen, unsaved changes included.</summary>
+    [RelayCommand]
+    private async Task PrintAsync()
+    {
+        if (!CanPrint)
+        {
+            return;
+        }
+
+        FlushEdits?.Invoke();
+        if (_dialogs.AskPrint(Pages.Count, SelectedIds.Count > 0) is not { } dialog)
+        {
+            return;
+        }
+
+        HashSet<Guid> ids = dialog.PageRangeSelection switch
+        {
+            PageRangeSelection.SelectedPages => [.. SelectedIds],
+            PageRangeSelection.CurrentPage => [Pages[CurrentPageIndex].Id],
+            PageRangeSelection.UserPages => [.. Pages.Take(dialog.PageRange.PageTo).Skip(dialog.PageRange.PageFrom - 1).Select(p => p.Id)],
+            _ => [.. Pages.Select(p => p.Id)],
+        };
+        var state = PageOperations.Keep(_document.State, ids);
+        if (state.Pages.Count == 0)
+        {
+            return;
+        }
+
+        var sources = _document.Sources.ToList();
+        IsPrinting = IsBusy = true;
+        Status = L.T("Sending to the printer…");
+        try
+        {
+            using var built = await PdfiumDocument.OpenAsync(await Task.Run(() => PdfExporter.Build(sources, state)));
+            await PrintPaginator.PrintAsync(dialog, built, DocumentName);
+            Status = L.N(built.PageCount, "Sent {0} page to {1}", "Sent {0} pages to {1}", dialog.PrintQueue.Name);
+        }
+        catch (Exception ex) // printer drivers and the spooler fail in many ways
+        {
+            Log.Error("Printing failed", ex);
+            Status = "";
+            _dialogs.ShowError(L.T("The document could not be printed: {0}", ex.Message));
+        }
+        finally
+        {
+            IsPrinting = IsBusy = false;
         }
     }
 
@@ -449,7 +516,7 @@ public sealed partial class MainViewModel
         if (_dialogs.AskProperties(current) is { } edited && edited != current)
         {
             Apply(s => PageOperations.SetInfo(s, edited));
-            Status = "Document properties will be saved with the document";
+            Status = L.T("Document properties will be saved with the document");
         }
     }
 }

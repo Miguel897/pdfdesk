@@ -1,5 +1,9 @@
+using System.Globalization;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using PdfDesk.App.Views;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core;
 using PdfDesk.Core.Settings;
 
@@ -15,7 +19,29 @@ public partial class App : Application
 
     public static AppSettings Settings { get; private set; } = new();
 
+    /// <summary>The largest image of the icon; an Image control would scale up the first, small one.</summary>
+    public static ImageSource Logo { get; } = BitmapDecoder.Create(new Uri("pack://application:,,,/PdfDesk;component/Assets/PdfDesk.ico"),
+        BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.MaxBy(f => f.PixelWidth)!;
+
     public static void SaveSettings() => SettingsStore.Save(Settings);
+
+    /// <summary>Follows the language of Windows unless the user chose one. Dates and numbers keep the regional format.</summary>
+    private static void ApplyLanguage()
+    {
+        L.Use(Settings.Language, CultureInfo.CurrentUICulture);
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != L.Language)
+        {
+            // So the framework's own texts (error messages, Cut/Copy/Paste) match.
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(L.Language);
+        }
+    }
+
+    public static void ApplyTheme() => Current.ThemeMode = Settings.Theme switch
+    {
+        "light" => ThemeMode.Light,
+        "dark" => ThemeMode.Dark,
+        _ => ThemeMode.System,
+    };
 
     /// <summary>Opens a new main window, optionally loading files (one file = open, several = combine).</summary>
     public static MainWindow OpenWindow(IReadOnlyList<string>? files = null, bool combine = false)
@@ -36,11 +62,13 @@ public partial class App : Application
         Log.Cleanup();
         Log.Info($"Start {Environment.ProcessPath} args={e.Args.Length}");
         Settings = SettingsStore.Load();
+        ApplyLanguage();
+        ApplyTheme();
 
         DispatcherUnhandledException += (_, args) =>
         {
             Log.Error("Unhandled UI exception", args.Exception);
-            MessageBox.Show($"Unexpected error:\n\n{args.Exception.Message}\n\nDetails are in the log ({Log.Folder}).",
+            MessageBox.Show(L.T("Unexpected error:\n\n{0}\n\nDetails are in the log ({1}).", args.Exception.Message, Log.Folder),
                 "PdfDesk", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };

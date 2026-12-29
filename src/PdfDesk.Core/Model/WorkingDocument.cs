@@ -37,7 +37,10 @@ public sealed class WorkingDocument : IDisposable
         var source = await SourceFile.OpenAsync(_nextSourceId++, path, password);
         _sources.Add(source);
         Log.Info($"Opened {path}: {source.PageCount} pages, {source.FormFields.Count} form widgets");
-        return [.. Enumerable.Range(0, source.PageCount).Select(i => PageItem.Create(source.Id, i))];
+        var own = source.OwnAnnotations.ToDictionary(a => a.PageIndex);
+        return [.. Enumerable.Range(0, source.PageCount).Select(i => own.TryGetValue(i, out var a)
+            ? PageItem.Create(source.Id, i) with { Overlays = a.Texts, Markups = a.Markups }
+            : PageItem.Create(source.Id, i))];
     }
 
     /// <summary>Creates a blank page (size in points), not yet inserted into the document.</summary>

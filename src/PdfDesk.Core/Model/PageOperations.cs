@@ -76,6 +76,19 @@ public static class PageOperations
             : state with { Pages = state.Pages.InsertRange(Math.Clamp(index, 0, state.Pages.Count), list) };
     }
 
+    /// <summary>Copies the given pages, with their edits, as a block after the last of them.</summary>
+    public static DocumentState Duplicate(DocumentState state, IReadOnlySet<Guid> ids)
+    {
+        var last = state.Pages.FindLastIndex(p => ids.Contains(p.Id));
+        return Insert(state, last + 1, state.Pages.Where(p => ids.Contains(p.Id)).Select(p => p with
+        {
+            Id = Guid.NewGuid(),
+            Overlays = [.. p.Overlays.Select(o => o with { Id = Guid.NewGuid() })],
+            Images = [.. p.Images.Select(i => i with { Id = Guid.NewGuid() })],
+            Markups = [.. p.Markups.Select(m => m with { Id = Guid.NewGuid() })],
+        }));
+    }
+
     public static DocumentState AddOverlay(DocumentState state, Guid pageId, TextOverlay overlay) =>
         UpdatePage(state, pageId, p => p with { Overlays = p.Overlays.Add(overlay) });
 
@@ -108,6 +121,24 @@ public static class PageOperations
         {
             var index = p.Images.FindIndex(o => o.Id == imageId);
             return index < 0 ? p : p with { Images = p.Images.RemoveAt(index) };
+        });
+
+    /// <summary>Adds marks to one or more pages in one step (a selection can span pages).</summary>
+    public static DocumentState AddMarkups(DocumentState state, IEnumerable<(Guid PageId, Markup Markup)> markups) =>
+        markups.Aggregate(state, (s, m) => UpdatePage(s, m.PageId, p => p with { Markups = p.Markups.Add(m.Markup) }));
+
+    public static DocumentState UpdateMarkup(DocumentState state, Guid pageId, Markup markup) =>
+        UpdatePage(state, pageId, p =>
+        {
+            var index = p.Markups.FindIndex(m => m.Id == markup.Id);
+            return index < 0 || p.Markups[index] == markup ? p : p with { Markups = p.Markups.SetItem(index, markup) };
+        });
+
+    public static DocumentState RemoveMarkup(DocumentState state, Guid pageId, Guid markupId) =>
+        UpdatePage(state, pageId, p =>
+        {
+            var index = p.Markups.FindIndex(m => m.Id == markupId);
+            return index < 0 ? p : p with { Markups = p.Markups.RemoveAt(index) };
         });
 
     public static DocumentState SetInfo(DocumentState state, DocumentInfo info) =>

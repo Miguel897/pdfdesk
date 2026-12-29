@@ -205,7 +205,11 @@ internal static class TestPdfs
     public static async Task<(int Left, int Top, int Right, int Bottom)?> RedBoundsAsync(string path, int pageIndex = 0)
     {
         using var document = await PdfiumDocument.OpenAsync(File.ReadAllBytes(path));
-        var bitmap = await document.RenderAsync(pageIndex, 0, 1.0);
+        return RedBounds(await document.RenderAsync(pageIndex, 0, 1.0));
+    }
+
+    public static (int Left, int Top, int Right, int Bottom)? RedBounds(RenderedBitmap bitmap)
+    {
         int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
         for (var y = 0; y < bitmap.Height; y++)
         {

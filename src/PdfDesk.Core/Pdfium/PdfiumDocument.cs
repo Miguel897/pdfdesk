@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Model;
 
 namespace PdfDesk.Core.Pdfium;
@@ -45,7 +46,8 @@ public sealed record PdfStructure(
     IReadOnlyList<PdfWidget> Widgets,
     IReadOnlyList<PdfLink> Links,
     IReadOnlyList<PdfBookmark> Outline,
-    DocumentInfo Info);
+    DocumentInfo Info,
+    IReadOnlyList<OwnPageAnnotations> OwnAnnotations);
 
 /// <summary>
 /// A PDF loaded into PDFium from an in-memory copy of the file (the file itself is not kept open,
@@ -102,15 +104,16 @@ public sealed class PdfiumDocument : IDisposable
         throw error switch
         {
             PdfiumNative.ErrPassword => new PdfOpenException(PdfOpenError.PasswordRequired,
-                password is null ? "The file is password protected." : "The password is incorrect."),
-            5 => new PdfOpenException(PdfOpenError.Unsupported, "The file uses an unsupported security scheme."),
-            _ => new PdfOpenException(PdfOpenError.Corrupt, "The file is not a valid PDF or is damaged."),
+                password is null ? L.T("The file is password protected.") : L.T("The password is incorrect.")),
+            5 => new PdfOpenException(PdfOpenError.Unsupported, L.T("The file uses an unsupported security scheme.")),
+            _ => new PdfOpenException(PdfOpenError.Corrupt, L.T("The file is not a valid PDF or is damaged.")),
         };
     }
 
     /// <summary>
     /// Reads each page's geometry (/Rotate and visible box), the text and checkbox widgets of its form,
-    /// its links, the outline and the document information. Loads every page once.
+    /// its links, the outline and the document information. Loads every page once. Annotations written by
+    /// PdfDesk are returned and no longer drawn: the app shows them as editable objects.
     /// </summary>
     public Task<PdfStructure> ReadStructureAsync() => PdfiumThread.Invoke(() =>
     {
@@ -118,6 +121,7 @@ public sealed class PdfiumDocument : IDisposable
         var geometry = new PageGeometry[PageCount];
         var widgets = new List<PdfWidget>();
         var links = new List<PdfLink>();
+        var own = new List<OwnPageAnnotations>();
         for (var i = 0; i < PageCount; i++)
         {
             var page = PdfiumNative.FPDF_LoadPage(_document, i);
@@ -133,6 +137,11 @@ public sealed class PdfiumDocument : IDisposable
                 PdfiumNative.FPDF_GetPageBoundingBox(page, out var box);
                 geometry[i] = new PageGeometry(PdfiumNative.FPDFPage_GetRotation(page) * 90,
                     PdfBox.Normalized(box.Left, box.Bottom, box.Right, box.Top));
+                if (OwnAnnotations.Take(page, i, geometry[i]) is { } taken)
+                {
+                    own.Add(taken);
+                }
+
                 if (_form is not null)
                 {
                     // Font sizes come from the form's widgets, which exist only while the page is loaded in the form.
@@ -152,7 +161,7 @@ public sealed class PdfiumDocument : IDisposable
         string Meta(string key) => PdfiumNative.GetString((b, n) => PdfiumNative.FPDF_GetMetaText(_document, key, b, n));
         var info = new DocumentInfo(Meta("Title"), Meta("Author"), Meta("Subject"), Meta("Keywords"));
         var budget = 5000; // malformed outlines can be huge or cyclic
-        return new PdfStructure(geometry, widgets, links, ReadOutline(0, 0, ref budget), info);
+        return new PdfStructure(geometry, widgets, links, ReadOutline(0, 0, ref budget), info, own);
     });
 
     /// <summary>
@@ -222,6 +231,44 @@ public sealed class PdfiumDocument : IDisposable
         return hits;
     });
 
+    /// <summary>Reads the characters of a page with their positions.</summary>
+    public Task<PageText> ReadTextAsync(int pageIndex, PageGeometry geometry) => PdfiumThread.Invoke(() =>
+    {
+        ObjectDisposedException.ThrowIf(_document == 0, this);
+        var page = PdfiumNative.FPDF_LoadPage(_document, pageIndex);
+        var text = page == 0 ? 0 : PdfiumNative.FPDFText_LoadPage(page);
+        try
+        {
+            var chars = new PageChar[text == 0 ? 0 : Math.Max(0, PdfiumNative.FPDFText_CountChars(text))];
+            for (var i = 0; i < chars.Length; i++)
+            {
+                PdfBox? box = null;
+                if (PdfiumNative.FPDFText_IsGenerated(text, i) != 1 && PdfiumNative.FPDFText_GetLooseCharBox(text, i, out var r))
+                {
+                    var (ax, ay) = geometry.UserToBase(r.Left, r.Bottom);
+                    var (bx, by) = geometry.UserToBase(r.Right, r.Top);
+                    box = PdfBox.Normalized(ax, ay, bx, by);
+                }
+
+                chars[i] = new PageChar((int)PdfiumNative.FPDFText_GetUnicode(text, i), box);
+            }
+
+            return new PageText(chars);
+        }
+        finally
+        {
+            if (text != 0)
+            {
+                PdfiumNative.FPDFText_ClosePage(text);
+            }
+
+            if (page != 0)
+            {
+                PdfiumNative.FPDF_ClosePage(page);
+            }
+        }
+    });
+
     private void ReadLinks(nint page, int pageIndex, List<PdfLink> links)
     {
         var position = 0;
@@ -287,9 +334,10 @@ public sealed class PdfiumDocument : IDisposable
     /// Renders a page. <paramref name="quarterTurns"/> is extra clockwise rotation (0–3). A request
     /// cancelled before PDFium gets to it is skipped (fast scrolling queues many renders).
     /// </summary>
-    public Task<RenderedBitmap> RenderAsync(int pageIndex, int quarterTurns, double pixelsPerPoint, CancellationToken cancel = default) => PdfiumThread.Invoke(() =>
+    public Task<RenderedBitmap> RenderAsync(int pageIndex, int quarterTurns, double pixelsPerPoint, CancellationToken cancel = default, bool printing = false) => PdfiumThread.Invoke(() =>
     {
         cancel.ThrowIfCancellationRequested(); // skip requests that went stale while queued
+        var flags = PdfiumNative.RenderAnnotations | (printing ? PdfiumNative.RenderPrinting : 0);
         ObjectDisposedException.ThrowIf(_document == 0, this);
         var (w, h) = PageSizes[pageIndex];
         if (quarterTurns % 2 == 1)
@@ -314,10 +362,10 @@ public sealed class PdfiumDocument : IDisposable
             _form?.OnAfterLoadPage(page);
             var bitmap = PdfiumNative.FPDFBitmap_CreateEx(width, height, PdfiumNative.BitmapBgra, handle.AddrOfPinnedObject(), stride);
             PdfiumNative.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
-            PdfiumNative.FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, quarterTurns & 3, PdfiumNative.RenderAnnotations);
+            PdfiumNative.FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, quarterTurns & 3, flags);
             if (_form is not null)
             {
-                PdfiumNative.FPDF_FFLDraw(_form.Handle, bitmap, page, 0, 0, width, height, quarterTurns & 3, PdfiumNative.RenderAnnotations);
+                PdfiumNative.FPDF_FFLDraw(_form.Handle, bitmap, page, 0, 0, width, height, quarterTurns & 3, flags);
                 _form.OnBeforeClosePage(page);
             }
 

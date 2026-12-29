@@ -1,6 +1,8 @@
 # PdfDesk
 
-A small, fast Windows app for everyday PDF chores: view, search, reorder, combine, fill in forms and sign.
+**English** · [Español](README.es.md)
+
+A small, fast Windows app for everyday PDF chores: view, search, reorder, combine, mark up, fill in forms and sign.
 Nothing leaves your PC, and nothing is written until you click **Save**.
 
 [![CI](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml)
@@ -11,7 +13,7 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
 ![PdfDesk showing a report with page thumbnails](docs/images/viewer.png)
 
 - **View** PDFs with smooth continuous scrolling, zoom and thumbnails; **find text** (Ctrl+F); jump through **bookmarks** and follow **links**.
-- **Reorder** pages by dragging thumbnails (multi-select with Ctrl/Shift), **rotate** and **delete** pages, with undo/redo.
+- **Reorder** pages by dragging thumbnails (multi-select with Ctrl/Shift), **rotate**, **duplicate** and **delete** pages, with undo/redo.
 - **Combine** the PDFs and images of a folder: tick files, sort by name (`2` before `10`), date or by hand, then fine-tune page by page before saving.
 - **Insert** pages from other PDFs or **images** (JPG, PNG…: one page each, photos kept as they are) by dropping files onto the thumbnail strip, or insert a **blank page**.
 - **Extract** selected pages to a new PDF, **split** a document into one PDF per page, or **export pages as PNG/JPG images** (⋯ menu).
@@ -21,13 +23,19 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
   - **Editable text** saves it as a standard annotation that Acrobat, Edge, etc. can still move and edit.
   - **Image** places a picture on the page, e.g. a scanned signature (transparent PNGs stay transparent); drag to move, corner to resize.
   - Fillable PDFs: text fields and checkboxes are highlighted and can be typed into or ticked. Optionally **flatten** them when saving so they can no longer be changed.
+- **Select and copy** text, **highlight**, **underline** or **strike through** it, and add **notes**; a tab lists all the annotations.
+- **Draw** with the pen (or sign by hand), rectangles and arrows. Marks are standard PDF annotations and can be edited again after reopening the file.
+- **Print** all pages, the selected ones or a range (Ctrl+P), unsaved changes included.
+- In **English and Spanish** (follows Windows, or ⋯ › Language), with **light and dark** themes.
 - Opens password-protected PDFs (asks for the password).
 
 | Fill in forms | Combine the PDFs of a folder |
 |---|---|
 | ![Filling in a form's fields](docs/images/forms.png) | ![The Combine dialog listing the PDFs of a folder](docs/images/combine.png) |
-| **Find text and jump through bookmarks** | **Sign with an image of your signature** |
-| ![Matches of a search highlighted on the page, with the bookmarks tab open](docs/images/find.png) | ![A scanned signature placed on the signature line of a form](docs/images/signature.png) |
+| **Highlight, draw and add notes** | **Find text and jump through bookmarks** |
+| ![Highlights, a rectangle, an arrow and a note on a page, with the annotations tab open](docs/images/annotations.png) | ![Matches of a search highlighted on the page, with the bookmarks tab open](docs/images/find.png) |
+| **Sign with an image of your signature** | **Dark theme** |
+| ![A scanned signature placed on the signature line of a form](docs/images/signature.png) | ![PdfDesk with the dark theme](docs/images/dark.png) |
 
 The screenshots use fictional sample documents.
 
@@ -68,9 +76,14 @@ This is registered for your user only (no admin). If you move `PdfDesk.exe`, use
 |---|---|
 | Open | Ctrl+O, drop a PDF on the window, or Explorer "Open with" |
 | Save / Save as a copy | Ctrl+S / Ctrl+Shift+S (a combined document asks for a name on first save) |
+| Print | Ctrl+P |
+| Select text | Drag, double-click (word), triple-click (line), Ctrl+A; Ctrl+C copies |
+| Mark the selected text | H highlight, U underline, K strike through |
+| Highlighter / pen | H / P |
+| Paste an image | Ctrl+V |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Move pages | Drag thumbnails, or Alt+↑ / Alt+↓ |
-| Rotate / delete pages | Toolbar buttons, Del (selected pages, or the current page) |
+| Rotate / duplicate / delete pages | Toolbar buttons, Ctrl+D, Del, or right-click a thumbnail (selected pages, or the current page) |
 | Add pages from other PDFs | Drop files onto the thumbnail strip at the wanted position, or drop them on the page to append |
 | Text tool / Editable text tool | T / Shift+T, then click on a page and type. Esc finishes |
 | Move a text box | Drag the blue handle on its left |
@@ -85,7 +98,8 @@ Good to know:
   document is assembled page by page: filled-in values stay visible, but form fields are no longer
   interactive and bookmarks are dropped.
 - Saved copies of password-protected PDFs are not password-protected.
-- Typed text stays editable in PdfDesk until you close the document, even after saving.
+- **Editable text**, marks and drawings can be edited again after reopening the file, unless another program
+  changed them. **Text** becomes part of the page: it stays editable only until you close the document.
 
 ## Privacy
 
