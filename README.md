@@ -1,6 +1,8 @@
 # PdfDesk
 
-A small, fast Windows app for everyday PDF chores: view, search, reorder, combine, fill in forms and sign.
+**English** · [Español](README.es.md)
+
+A small, fast Windows app for everyday PDF chores: view, search, reorder, combine, mark up, fill in forms and sign.
 Nothing leaves your PC, and nothing is written until you click **Save**.
 
 [![CI](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml)
@@ -30,8 +32,10 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
 | Fill in forms | Combine the PDFs of a folder |
 |---|---|
 | ![Filling in a form's fields](docs/images/forms.png) | ![The Combine dialog listing the PDFs of a folder](docs/images/combine.png) |
-| **Find text and jump through bookmarks** | **Sign with an image of your signature** |
-| ![Matches of a search highlighted on the page, with the bookmarks tab open](docs/images/find.png) | ![A scanned signature placed on the signature line of a form](docs/images/signature.png) |
+| **Highlight, draw and add notes** | **Find text and jump through bookmarks** |
+| ![Highlights, a rectangle, an arrow and a note on a page, with the annotations tab open](docs/images/annotations.png) | ![Matches of a search highlighted on the page, with the bookmarks tab open](docs/images/find.png) |
+| **Sign with an image of your signature** | **Dark theme** |
+| ![A scanned signature placed on the signature line of a form](docs/images/signature.png) | ![PdfDesk with the dark theme](docs/images/dark.png) |
 
 The screenshots use fictional sample documents.
 
@@ -94,7 +98,8 @@ Good to know:
   document is assembled page by page: filled-in values stay visible, but form fields are no longer
   interactive and bookmarks are dropped.
 - Saved copies of password-protected PDFs are not password-protected.
-- Typed text stays editable in PdfDesk until you close the document, even after saving.
+- **Editable text**, marks and drawings can be edited again after reopening the file, unless another program
+  changed them. **Text** becomes part of the page: it stays editable only until you close the document.
 
 ## Privacy
 
