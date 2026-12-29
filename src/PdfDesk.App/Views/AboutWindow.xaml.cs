@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Navigation;
+using PdfDesk.Core.Localization;
 
 namespace PdfDesk.App.Views;
 
@@ -12,9 +13,9 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         var assembly = Assembly.GetExecutingAssembly();
-        VersionText.Text = "Version " + DisplayVersion(assembly);
+        VersionText.Text = L.T("Version {0}", DisplayVersion(assembly));
         CopyrightText.Text = $"{assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright}. " +
-            "Free software under the MIT License.";
+            L.T("Free software under the MIT License.");
     }
 
     /// <summary>"0.1.1+78fcba9d9b…" (informational version with commit) → "0.1.1 (78fcba9)".</summary>
@@ -40,7 +41,7 @@ public partial class AboutWindow : Window
         }
 
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("THIRD-PARTY-NOTICES.txt");
-        NoticesBox.Text = stream is null ? "Notices not found." : new StreamReader(stream).ReadToEnd();
+        NoticesBox.Text = stream is null ? L.T("Notices not found.") : new StreamReader(stream).ReadToEnd();
         NoticesBox.Visibility = Visibility.Visible;
     }
 }

@@ -1,3 +1,5 @@
+using PdfDesk.Core.Localization;
+
 namespace PdfDesk.Core.Model;
 
 /// <summary>Human-readable page numbers and file names for extracting and splitting pages.</summary>
@@ -26,9 +28,9 @@ public static class PageRanges
 
     /// <summary>"Report (page 3).pdf" or "Report (pages 2-4, 7).pdf".</summary>
     public static string ExtractFileName(string baseName, IReadOnlyCollection<int> pageNumbers) =>
-        $"{baseName} ({(pageNumbers.Distinct().Count() == 1 ? "page" : "pages")} {Format(pageNumbers)}).pdf";
+        L.N(pageNumbers.Distinct().Count(), "{1} (page {2})", "{1} (pages {2})", baseName, Format(pageNumbers)) + ".pdf";
 
     /// <summary>"Report - page 03.pdf": zero-padded so the files sort in page order.</summary>
     public static string SplitFileName(string baseName, int pageNumber, int pageCount) =>
-        $"{baseName} - page {pageNumber.ToString().PadLeft(pageCount.ToString().Length, '0')}.pdf";
+        L.T("{0} - page {1}", baseName, pageNumber.ToString().PadLeft(pageCount.ToString().Length, '0')) + ".pdf";
 }

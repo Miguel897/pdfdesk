@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PdfDesk.Core.Combine;
+using PdfDesk.Core.Localization;
 
 namespace PdfDesk.App.ViewModels;
 
@@ -14,7 +15,7 @@ public sealed partial class CandidateViewModel(CombineCandidate candidate, Actio
 
     public string RelativeFolder { get; init; } = "";
 
-    public string Pages => Candidate.Problem is null ? $"{Candidate.PageCount} p" : "—";
+    public string Pages => Candidate.Problem is null ? $"{Candidate.PageCount}" : "—";
 
     public string Size => Candidate.Size switch
     {
@@ -24,7 +25,7 @@ public sealed partial class CandidateViewModel(CombineCandidate candidate, Actio
 
     public string Modified => Candidate.Modified.ToString("yyyy-MM-dd HH:mm");
 
-    public string? Problem => Candidate.Problem is { } p ? $"{p}, skipped" : null;
+    public string? Problem => Candidate.Problem is { } p ? L.T("{0}, skipped", p) : null;
 
     public bool IsUsable => Candidate.Problem is null;
 
@@ -66,7 +67,7 @@ public sealed partial class CombineViewModel : ObservableObject
 
     public int IncludedCount => Items.Count(i => i.IsIncluded);
 
-    public string Summary => $"{IncludedCount} file(s) · {TotalPages} pages";
+    public string Summary => $"{L.N(IncludedCount, "{0} file", "{0} files")} · {L.N(TotalPages, "{0} page", "{0} pages")}";
 
     public bool SortByName
     {
@@ -113,12 +114,12 @@ public sealed partial class CombineViewModel : ObservableObject
         OnSelectionChanged();
         if (!Directory.Exists(Folder))
         {
-            Message = "Folder not found.";
+            Message = L.T("Folder not found.");
             return;
         }
 
         IsScanning = true;
-        Message = "Reading files…";
+        Message = L.T("Reading files…");
         try
         {
             var found = await FolderScanner.ScanAsync(Folder, IncludeSubfolders, cancel.Token);
@@ -133,7 +134,7 @@ public sealed partial class CombineViewModel : ObservableObject
                 Items.Add(new CandidateViewModel(candidate, OnSelectionChanged) { RelativeFolder = folder == "." ? "" : folder });
             }
 
-            Message = Items.Count == 0 ? "No PDF or image files in this folder." : "";
+            Message = Items.Count == 0 ? L.T("No PDF or image files in this folder.") : "";
             App.Settings.LastFolder = Folder;
         }
         catch (OperationCanceledException)
@@ -222,7 +223,7 @@ public sealed partial class CombineViewModel : ObservableObject
         var included = Items.Where(i => i.IsIncluded && i.IsUsable).Select(i => i.Candidate.Path).ToList();
         if (included.Count == 0)
         {
-            Message = "Select at least one file.";
+            Message = L.T("Select at least one file.");
             return false;
         }
 

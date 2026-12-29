@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using PdfDesk.Core.Localization;
 
 namespace PdfDesk.Core.Images;
 
@@ -84,7 +85,7 @@ public sealed class ImageFile
         catch (Exception ex) when (ex is FileFormatException or NotSupportedException or ArgumentException or InvalidOperationException
             or System.Runtime.InteropServices.COMException or OverflowException)
         {
-            throw new NotSupportedException($"{fileName}: the image could not be read.", ex);
+            throw new NotSupportedException(L.T("{0}: the image could not be read.", fileName), ex);
         }
     }
 

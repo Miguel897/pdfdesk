@@ -77,6 +77,12 @@ public partial class MainWindow : Window
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        if (ViewModel.IsPrinting)
+        {
+            e.Cancel = true; // the pages are still being rendered for the printer
+            return;
+        }
+
         if (_closeConfirmed || !ViewModel.IsDirty)
         {
             SavePlacement();
@@ -817,6 +823,13 @@ public partial class MainWindow : Window
         }
     }
 
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.ContextMenu.PlacementTarget = button;
+        button.ContextMenu.IsOpen = true;
+    }
+
     private void Recent_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is MenuItem { DataContext: string path })
@@ -871,6 +884,8 @@ public partial class MainWindow : Window
             (true, false, Key.O) => vm.OpenCommand,
             (true, false, Key.S) => vm.SaveCommand,
             (true, true, Key.S) => vm.SaveAsCommand,
+            (true, false, Key.P) => vm.PrintCommand,
+            (true, false, Key.D) when !typing => vm.DuplicatePagesCommand,
             (true, false, Key.Z) when !typing => vm.UndoCommand,
             (true, false, Key.Y) or (true, true, Key.Z) when !typing => vm.RedoCommand,
             (true, _, Key.OemPlus or Key.Add) => vm.ZoomInCommand,
@@ -948,7 +963,7 @@ internal sealed class InsertionAdorner(UIElement adorned) : Adorner(adorned)
 
     private static Pen CreatePen()
     {
-        var pen = new Pen((Brush)Application.Current.FindResource("AccentBrush"), 3);
+        var pen = new Pen((Brush)Application.Current.FindResource("AccentFillColorDefaultBrush"), 3);
         pen.Freeze();
         return pen;
     }

@@ -1,4 +1,5 @@
 using PdfDesk.Core.Images;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Pdfium;
 
 namespace PdfDesk.Core.Model;
@@ -52,7 +53,7 @@ public sealed class SourceFile : IDisposable
     /// <summary>The file's path; empty for a blank page.</summary>
     public string Path { get; }
 
-    public string FileName => Kind == SourceKind.Blank ? "Blank page" : System.IO.Path.GetFileName(Path);
+    public string FileName => Kind == SourceKind.Blank ? L.T("Blank page") : System.IO.Path.GetFileName(Path);
 
     public byte[] Bytes { get; }
 

@@ -6,6 +6,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PdfDesk.App.Services;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core;
 using PdfDesk.Core.Model;
 using PdfDesk.Core.Pdfium;
@@ -67,9 +68,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<KeyValuePair<string, string>> Colors { get; } =
     [
-        new("Black", "#000000"),
-        new("Blue", "#0033CC"),
-        new("Red", "#CC0000"),
+        new(L.T("Black"), "#000000"),
+        new(L.T("Blue"), "#0033CC"),
+        new(L.T("Red"), "#CC0000"),
     ];
 
     public bool HasDocument => Pages.Count > 0;
@@ -82,7 +83,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string DocumentName => _document.FilePath is { } path ? Path.GetFileName(path)
         : !HasDocument ? ""
-        : UnsavedName() is { } name ? $"{name} (unsaved)" : "Combined (unsaved)";
+        : UnsavedName() is { } name ? L.T("{0} (unsaved)", name) : L.T("Combined (unsaved)");
 
     /// <summary>For a new document made from one image: that image's name as a PDF.</summary>
     private string? UnsavedName() =>
@@ -92,11 +93,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string Title => HasDocument ? $"{DocumentName}{(IsDirty ? " •" : "")} — PdfDesk" : "PdfDesk";
 
-    public string PageInfo => HasDocument ? $"Page {CurrentPageIndex + 1} / {Pages.Count}" : "";
+    public string PageInfo => HasDocument ? L.T("Page {0} / {1}", CurrentPageIndex + 1, Pages.Count) : "";
 
     public string SourceInfo => HasDocument
-        ? $"{_document.State.Pages.Select(p => p.SourceId).Distinct().Count()} source(s) · {Pages.Count} pages"
+        ? $"{L.N(_document.State.Pages.Select(p => p.SourceId).Distinct().Count(), "{0} file", "{0} files")} · {L.N(Pages.Count, "{0} page", "{0} pages")}"
         : "";
+
+    public string PageCountText => L.T("of {0}", Pages.Count);
 
     public string ZoomText => $"{Zoom * 100:0}%";
 
@@ -110,7 +113,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public partial ZoomMode ZoomMode { get; private set; } = ZoomMode.FitWidth;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTextTool), nameof(IsEditableTextTool))]
+    [NotifyPropertyChangedFor(nameof(IsTextTool), nameof(IsEditableTextTool), nameof(ShowTextStyle))]
     public partial ToolMode Tool { get; set; }
 
     partial void OnToolChanged(ToolMode value)
@@ -122,7 +125,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedOverlay), nameof(CurrentFontSize), nameof(CurrentColor))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedOverlay), nameof(ShowTextStyle), nameof(CurrentFontSize), nameof(CurrentColor))]
     public partial OverlayViewModel? SelectedOverlay { get; set; }
 
     [ObservableProperty]
@@ -130,7 +133,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public partial int CurrentPageIndex { get; set; }
 
     [ObservableProperty]
-    public partial string Status { get; set; } = "Open a PDF or image, drop files here, or combine a folder.";
+    public partial string Status { get; set; } = L.T("Open a PDF or image, drop files here, or combine a folder.");
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -148,6 +151,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool HasSelectedOverlay => SelectedOverlay is not null;
+
+    /// <summary>Font size, color and text box buttons are shown only while they apply to something.</summary>
+    public bool ShowTextStyle => Tool != ToolMode.None || HasSelectedOverlay;
 
     /// <summary>Font size of the selected text box, or the default for new ones.</summary>
     public double CurrentFontSize
@@ -206,9 +212,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             AddRecent(paths[0]);
         }
 
-        Status = single ? $"Opened {Path.GetFileName(paths[0])}"
-            : paths.Count == 1 && !combine ? $"Opened {Path.GetFileName(paths[0])} as a new PDF — not saved yet"
-            : $"Combined {document.Sources.Count} files — not saved yet";
+        Status = single ? L.T("Opened {0}", Path.GetFileName(paths[0]))
+            : paths.Count == 1 && !combine ? L.T("Opened {0} as a new PDF — not saved yet", Path.GetFileName(paths[0]))
+            : L.N(document.Sources.Count, "Combined {0} file — not saved yet", "Combined {0} files — not saved yet");
         ScrollToPage(0);
     }
 
@@ -227,7 +233,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var at = index ?? Pages.Count;
             _document.Apply(s => PageOperations.Insert(s, at, pages));
-            Status = $"Inserted {pages.Count} page(s)";
+            Status = L.N(pages.Count, "Inserted {0} page", "Inserted {0} pages");
         }
     }
 
@@ -351,6 +357,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanRedo));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(PageInfo));
+        OnPropertyChanged(nameof(PageCountText));
+        OnPropertyChanged(nameof(CanPrint));
         OnPropertyChanged(nameof(SourceInfo));
     }
 
@@ -374,7 +382,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!File.Exists(path))
         {
-            _dialogs.ShowError($"File not found:\n{path}");
+            _dialogs.ShowError(L.T("File not found:\n{0}", path));
             RecentFiles.Remove(path);
             App.Settings.RecentFiles.Remove(path);
             return;
@@ -429,7 +437,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         FlushEdits?.Invoke();
         var folder = OutputFolder();
-        var name = _document.FilePath is { } file ? Path.GetFileName(file) : UnsavedName() ?? $"Combined_{DateTime.Now:yyyy-MM-dd_HHmmss}.pdf";
+        var name = _document.FilePath is { } file ? Path.GetFileName(file) : UnsavedName() ?? $"{L.T("Combined")}_{DateTime.Now:yyyy-MM-dd_HHmmss}.pdf";
         var target = _dialogs.AskSavePath(folder, name);
         return target is null ? Task.FromResult(false) : SaveToAsync(target);
     }
@@ -451,7 +459,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _document.MarkSaved(path);
             AddRecent(path);
             App.Settings.LastFolder = Path.GetDirectoryName(path);
-            Status = $"Saved {Path.GetFileName(path)} at {DateTime.Now:HH:mm}";
+            Status = L.T("Saved {0} at {1:HH:mm}", Path.GetFileName(path), DateTime.Now);
             return true;
         }
         catch (PdfSaveException ex)
@@ -485,14 +493,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (string.Equals(Path.GetFullPath(target), _document.FilePath is { } open ? Path.GetFullPath(open) : null, StringComparison.OrdinalIgnoreCase))
         {
-            _dialogs.ShowError("This is the open file. To keep only these pages in it, delete the other pages and save.");
+            _dialogs.ShowError(L.T("This is the open file. To keep only these pages in it, delete the other pages and save."));
             return;
         }
 
         var state = PageOperations.Keep(_document.State, targets);
         if (await ExportAsync([(state, target)]))
         {
-            Status = $"Saved page(s) {PageRanges.Format(numbers)} to {Path.GetFileName(target)}";
+            Status = L.N(numbers.Count, "Saved page {1} to {2}", "Saved pages {1} to {2}", PageRanges.Format(numbers), Path.GetFileName(target));
         }
     }
 
@@ -514,7 +522,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             .ToList();
 
         var existing = files.Count(f => File.Exists(f.Path));
-        if (existing > 0 && !_dialogs.Confirm($"{existing} of the {files.Count} files already exist in {folder}. Replace them?"))
+        if (existing > 0 && !_dialogs.Confirm(L.T("{0} of the {1} files already exist in {2}. Replace them?", existing, files.Count, folder)))
         {
             return;
         }
@@ -522,7 +530,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (await ExportAsync(files))
         {
             App.Settings.LastFolder = folder;
-            Status = $"Saved {files.Count} files to {Path.GetFileName(folder)}";
+            Status = L.N(files.Count, "Saved {0} file to {1}", "Saved {0} files to {1}", Path.GetFileName(folder));
         }
     }
 
@@ -531,7 +539,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : Path.GetDirectoryName(_document.Sources.FirstOrDefault(s => s.Kind != SourceKind.Blank)?.Path) ?? App.Settings.LastFolder;
 
     private string OutputBaseName() =>
-        Path.GetFileNameWithoutExtension(_document.FilePath ?? UnsavedName() ?? "Combined");
+        Path.GetFileNameWithoutExtension(_document.FilePath ?? UnsavedName() ?? L.T("Combined"));
 
     /// <summary>Saves new files from snapshots of the document (extract / split); shows the first error.</summary>
     private async Task<bool> ExportAsync(IReadOnlyList<(DocumentState State, string Path)> files)
@@ -582,13 +590,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_document.FilePath is not { } path)
         {
-            _dialogs.ShowInfo("Save the document first.");
+            _dialogs.ShowInfo(L.T("Save the document first."));
             return;
         }
 
         if (IsDirty)
         {
-            _dialogs.ShowInfo("The default app shows the last saved version; your unsaved changes are not included.");
+            _dialogs.ShowInfo(L.T("The default app shows the last saved version; your unsaved changes are not included."));
         }
 
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -611,20 +619,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (OpenWithRegistration.IsRegistered())
             {
                 OpenWithRegistration.Unregister();
-                _dialogs.ShowInfo("PdfDesk was removed from \"Open with\".");
+                _dialogs.ShowInfo(L.T("PdfDesk was removed from \"Open with\"."));
             }
             else
             {
                 OpenWithRegistration.Register();
-                _dialogs.ShowInfo("PdfDesk now appears in Explorer under right-click › Open with.\n\n" +
-                    "To make it the default, choose Open with › Choose another app › PdfDesk › Always.\n\n" +
-                    "If you move PdfDesk.exe, use this button again.");
+                _dialogs.ShowInfo(L.T("PdfDesk now appears in Explorer under right-click › Open with.\n\nTo make it the default, choose Open with › Choose another app › PdfDesk › Always.\n\nIf you move PdfDesk.exe, use this menu item again."));
             }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
         {
             Log.Error("Open with registration failed", ex);
-            _dialogs.ShowError("The registration failed: " + ex.Message);
+            _dialogs.ShowError(L.T("The registration failed: {0}", ex.Message));
         }
 
         OnPropertyChanged(nameof(IsOpenWithRegistered));
@@ -635,6 +641,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         Directory.CreateDirectory(Log.Folder);
         Process.Start("explorer.exe", Log.Folder);
+    }
+
+    public string LanguageChoice => App.Settings.Language;
+
+    public string ThemeChoice => App.Settings.Theme;
+
+    [RelayCommand]
+    private void SetLanguage(string choice)
+    {
+        if (choice != App.Settings.Language)
+        {
+            App.Settings.Language = choice;
+            App.SaveSettings();
+            _dialogs.ShowInfo(L.T("The language changes the next time you start PdfDesk."));
+        }
+
+        OnPropertyChanged(nameof(LanguageChoice)); // also when unchanged: the click cleared the check mark
+    }
+
+    [RelayCommand]
+    private void SetTheme(string choice)
+    {
+        App.Settings.Theme = choice;
+        App.SaveSettings();
+        App.ApplyTheme();
+        OnPropertyChanged(nameof(ThemeChoice));
     }
 
     [RelayCommand]
@@ -699,12 +731,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (targets.Count == Pages.Count)
         {
-            _dialogs.ShowInfo("A document needs at least one page.");
+            _dialogs.ShowInfo(L.T("A document needs at least one page."));
             return;
         }
 
         Apply(s => PageOperations.Delete(s, targets));
-        Status = $"Deleted {targets.Count} page(s) — Ctrl+Z to undo";
+        Status = L.N(targets.Count, "Deleted {0} page — Ctrl+Z to undo", "Deleted {0} pages — Ctrl+Z to undo");
+    }
+
+    [RelayCommand]
+    private void DuplicatePages()
+    {
+        var targets = Targets();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        FlushEdits?.Invoke();
+        var at = Pages.Select((p, i) => (p, i)).Last(x => targets.Contains(x.p.Id)).i + 1;
+        _document.Apply(s => PageOperations.Duplicate(s, targets));
+        ScrollToPage(at);
+        Status = L.N(targets.Count, "Duplicated {0} page — Ctrl+Z to undo", "Duplicated {0} pages — Ctrl+Z to undo");
     }
 
     [RelayCommand]
@@ -959,8 +1007,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             overlay.Kind = overlay.Kind == TextKind.Flattened ? TextKind.Annotation : TextKind.Flattened;
             CommitOverlay(overlay);
             Status = overlay.Kind == TextKind.Annotation
-                ? "Text will be saved as an editable annotation"
-                : "Text will be drawn into the page";
+                ? L.T("Text will be saved as an editable annotation")
+                : L.T("Text will be drawn into the page");
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Model;
 
 namespace PdfDesk.Core.Pdfium;
@@ -102,9 +103,9 @@ public sealed class PdfiumDocument : IDisposable
         throw error switch
         {
             PdfiumNative.ErrPassword => new PdfOpenException(PdfOpenError.PasswordRequired,
-                password is null ? "The file is password protected." : "The password is incorrect."),
-            5 => new PdfOpenException(PdfOpenError.Unsupported, "The file uses an unsupported security scheme."),
-            _ => new PdfOpenException(PdfOpenError.Corrupt, "The file is not a valid PDF or is damaged."),
+                password is null ? L.T("The file is password protected.") : L.T("The password is incorrect.")),
+            5 => new PdfOpenException(PdfOpenError.Unsupported, L.T("The file uses an unsupported security scheme.")),
+            _ => new PdfOpenException(PdfOpenError.Corrupt, L.T("The file is not a valid PDF or is damaged.")),
         };
     }
 
@@ -287,9 +288,10 @@ public sealed class PdfiumDocument : IDisposable
     /// Renders a page. <paramref name="quarterTurns"/> is extra clockwise rotation (0–3). A request
     /// cancelled before PDFium gets to it is skipped (fast scrolling queues many renders).
     /// </summary>
-    public Task<RenderedBitmap> RenderAsync(int pageIndex, int quarterTurns, double pixelsPerPoint, CancellationToken cancel = default) => PdfiumThread.Invoke(() =>
+    public Task<RenderedBitmap> RenderAsync(int pageIndex, int quarterTurns, double pixelsPerPoint, CancellationToken cancel = default, bool printing = false) => PdfiumThread.Invoke(() =>
     {
         cancel.ThrowIfCancellationRequested(); // skip requests that went stale while queued
+        var flags = PdfiumNative.RenderAnnotations | (printing ? PdfiumNative.RenderPrinting : 0);
         ObjectDisposedException.ThrowIf(_document == 0, this);
         var (w, h) = PageSizes[pageIndex];
         if (quarterTurns % 2 == 1)
@@ -314,10 +316,10 @@ public sealed class PdfiumDocument : IDisposable
             _form?.OnAfterLoadPage(page);
             var bitmap = PdfiumNative.FPDFBitmap_CreateEx(width, height, PdfiumNative.BitmapBgra, handle.AddrOfPinnedObject(), stride);
             PdfiumNative.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
-            PdfiumNative.FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, quarterTurns & 3, PdfiumNative.RenderAnnotations);
+            PdfiumNative.FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, quarterTurns & 3, flags);
             if (_form is not null)
             {
-                PdfiumNative.FPDF_FFLDraw(_form.Handle, bitmap, page, 0, 0, width, height, quarterTurns & 3, PdfiumNative.RenderAnnotations);
+                PdfiumNative.FPDF_FFLDraw(_form.Handle, bitmap, page, 0, 0, width, height, quarterTurns & 3, flags);
                 _form.OnBeforeClosePage(page);
             }
 

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core;
 using PdfDesk.Core.Model;
 using PdfDesk.Core.Pdfium;
@@ -62,7 +63,7 @@ public sealed partial class PageViewModel : ObservableObject
 
     public double RotatedHeight => Item.Rotation % 2 == 0 ? BaseHeight : BaseWidth;
 
-    public string ToolTip => $"{Source.FileName} · page {Item.PageIndex + 1}";
+    public string ToolTip => L.T("{0} · page {1}", Source.FileName, Item.PageIndex + 1);
 
     public ObservableCollection<OverlayViewModel> Overlays { get; } = [];
 

@@ -11,7 +11,7 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
 ![PdfDesk showing a report with page thumbnails](docs/images/viewer.png)
 
 - **View** PDFs with smooth continuous scrolling, zoom and thumbnails; **find text** (Ctrl+F); jump through **bookmarks** and follow **links**.
-- **Reorder** pages by dragging thumbnails (multi-select with Ctrl/Shift), **rotate** and **delete** pages, with undo/redo.
+- **Reorder** pages by dragging thumbnails (multi-select with Ctrl/Shift), **rotate**, **duplicate** and **delete** pages, with undo/redo.
 - **Combine** the PDFs and images of a folder: tick files, sort by name (`2` before `10`), date or by hand, then fine-tune page by page before saving.
 - **Insert** pages from other PDFs or **images** (JPG, PNG…: one page each, photos kept as they are) by dropping files onto the thumbnail strip, or insert a **blank page**.
 - **Extract** selected pages to a new PDF, **split** a document into one PDF per page, or **export pages as PNG/JPG images** (⋯ menu).
@@ -21,6 +21,8 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
   - **Editable text** saves it as a standard annotation that Acrobat, Edge, etc. can still move and edit.
   - **Image** places a picture on the page, e.g. a scanned signature (transparent PNGs stay transparent); drag to move, corner to resize.
   - Fillable PDFs: text fields and checkboxes are highlighted and can be typed into or ticked. Optionally **flatten** them when saving so they can no longer be changed.
+- **Print** all pages, the selected ones or a range (Ctrl+P), unsaved changes included.
+- In **English and Spanish** (follows Windows, or ⋯ › Language), with **light and dark** themes.
 - Opens password-protected PDFs (asks for the password).
 
 | Fill in forms | Combine the PDFs of a folder |
@@ -68,9 +70,10 @@ This is registered for your user only (no admin). If you move `PdfDesk.exe`, use
 |---|---|
 | Open | Ctrl+O, drop a PDF on the window, or Explorer "Open with" |
 | Save / Save as a copy | Ctrl+S / Ctrl+Shift+S (a combined document asks for a name on first save) |
+| Print | Ctrl+P |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Move pages | Drag thumbnails, or Alt+↑ / Alt+↓ |
-| Rotate / delete pages | Toolbar buttons, Del (selected pages, or the current page) |
+| Rotate / duplicate / delete pages | Toolbar buttons, Ctrl+D, Del, or right-click a thumbnail (selected pages, or the current page) |
 | Add pages from other PDFs | Drop files onto the thumbnail strip at the wanted position, or drop them on the page to append |
 | Text tool / Editable text tool | T / Shift+T, then click on a page and type. Esc finishes |
 | Move a text box | Drag the blue handle on its left |

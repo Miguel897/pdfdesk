@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using PdfDesk.Core.Images;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Pdfium;
 
 namespace PdfDesk.Core.Combine;
@@ -56,15 +57,15 @@ public static class FolderScanner
         catch (PdfOpenException ex)
         {
             return new CombineCandidate(path, info.Length, info.LastWriteTime, 0,
-                ex.Error == PdfOpenError.PasswordRequired ? "password protected" : "damaged or not a PDF");
+                ex.Error == PdfOpenError.PasswordRequired ? L.T("password protected") : L.T("damaged or not a PDF"));
         }
         catch (NotSupportedException)
         {
-            return new CombineCandidate(path, info.Length, info.LastWriteTime, 0, "not a readable image");
+            return new CombineCandidate(path, info.Length, info.LastWriteTime, 0, L.T("not a readable image"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new CombineCandidate(path, info.Length, info.LastWriteTime, 0, "cannot be read");
+            return new CombineCandidate(path, info.Length, info.LastWriteTime, 0, L.T("cannot be read"));
         }
     }
 

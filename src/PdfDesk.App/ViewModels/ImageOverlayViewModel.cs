@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PdfDesk.Core.Images;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Model;
 
 namespace PdfDesk.App.ViewModels;
@@ -70,7 +71,7 @@ public sealed partial class ImageOverlayViewModel(PageViewModel page, ImageOverl
 /// <summary>A clickable link area over a page (base-frame points).</summary>
 public sealed record LinkViewModel(double X, double Y, double Width, double Height, int? TargetPageIndex, string? Uri)
 {
-    public string ToolTip => Uri ?? $"Go to page {TargetPageIndex + 1} of the file";
+    public string ToolTip => Uri ?? L.T("Go to page {0} of the file", TargetPageIndex + 1);
 }
 
 /// <summary>A search hit rectangle over a page (base-frame points).</summary>
@@ -96,5 +97,5 @@ public sealed record BookmarkViewModel(string Title, int? PageNumber, IReadOnlyL
 {
     public bool IsEnabled => PageNumber is not null || Children.Count > 0;
 
-    public string ToolTip => PageNumber is { } n ? $"Page {n}" : "This page is not in the document";
+    public string ToolTip => PageNumber is { } n ? L.T("Page {0}", n) : L.T("This page is not in the document");
 }

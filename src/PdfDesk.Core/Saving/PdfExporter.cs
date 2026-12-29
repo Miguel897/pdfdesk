@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using PdfDesk.Core.Localization;
 using PdfDesk.Core.Model;
 using PdfDesk.Core.Pdfium;
 
@@ -28,7 +29,7 @@ public static class PdfExporter
     {
         if (state.Pages.Count == 0)
         {
-            throw new PdfSaveException("The document has no pages.");
+            throw new PdfSaveException(L.T("The document has no pages."));
         }
 
         var temp = path + ".pdfdesk-tmp";
@@ -51,7 +52,7 @@ public static class PdfExporter
     {
         if (state.Pages.Count == 0)
         {
-            throw new PdfSaveException("The document has no pages.");
+            throw new PdfSaveException(L.T("The document has no pages."));
         }
 
         try
@@ -225,7 +226,7 @@ public static class PdfExporter
             var item = state.Pages[i];
             if (!PdfiumNative.FPDF_ImportPagesByIndex(output, importFrom(item.SourceId), [item.PageIndex], 1, positions.Count))
             {
-                throw new PdfSaveException($"Page {item.PageIndex + 1} of {sources.First(s => s.Id == item.SourceId).FileName} could not be copied.");
+                throw new PdfSaveException(L.T("Page {0} of {1} could not be copied.", item.PageIndex + 1, sources.First(s => s.Id == item.SourceId).FileName));
             }
 
             positions.Add(i);
@@ -235,7 +236,7 @@ public static class PdfExporter
         if (!wanted.SequenceEqual(Enumerable.Range(0, wanted.Length))
             && !PdfiumNative.FPDF_MovePages(output, wanted, (uint)wanted.Length, 0))
         {
-            throw new PdfSaveException("The pages could not be reordered.");
+            throw new PdfSaveException(L.T("The pages could not be reordered."));
         }
     }
 
@@ -247,7 +248,7 @@ public static class PdfExporter
             return;
         }
 
-        using var form = PdfiumForm.Create(document) ?? throw new PdfSaveException("The form could not be filled.");
+        using var form = PdfiumForm.Create(document) ?? throw new PdfSaveException(L.T("The form could not be filled."));
         var found = new HashSet<string>();
         foreach (var pageIndex in source.FormFields.Where(f => values.ContainsKey(f.Name)).Select(f => f.PageIndex).Distinct())
         {
@@ -278,7 +279,7 @@ public static class PdfExporter
         var page = PdfiumNative.FPDF_LoadPage(document, index);
         if (page == 0)
         {
-            throw new PdfSaveException($"Page {index + 1} could not be loaded.");
+            throw new PdfSaveException(L.T("Page {0} could not be loaded.", index + 1));
         }
 
         try
@@ -298,7 +299,7 @@ public static class PdfExporter
 
                 if (!PdfiumNative.FPDFPage_GenerateContent(page))
                 {
-                    throw new PdfSaveException($"The text or images on page {index + 1} could not be written.");
+                    throw new PdfSaveException(L.T("The text or images on page {0} could not be written.", index + 1));
                 }
             }
 
@@ -365,7 +366,7 @@ public static class PdfExporter
             : TextLayout.LoadTrueType(document, arial);
         if (font == 0)
         {
-            throw new PdfSaveException("The font for the text could not be loaded.");
+            throw new PdfSaveException(L.T("The font for the text could not be loaded."));
         }
 
         try
@@ -389,7 +390,7 @@ public static class PdfExporter
                         PdfiumNative.FPDFPageObj_Destroy(text);
                     }
 
-                    throw new PdfSaveException("The text could not be written.");
+                    throw new PdfSaveException(L.T("The text could not be written."));
                 }
 
                 PdfiumNative.FPDFPageObj_SetFillColor(text, r, g, bl, 255);
@@ -419,7 +420,7 @@ public static class PdfExporter
         var annot = PdfiumNative.FPDFPage_CreateAnnot(page, PdfiumNative.AnnotFreeText);
         if (annot == 0)
         {
-            throw new PdfSaveException("The text annotation could not be created.");
+            throw new PdfSaveException(L.T("The text annotation could not be created."));
         }
 
         try
@@ -439,7 +440,7 @@ public static class PdfExporter
                 && PdfiumNative.FPDFAnnot_SetAP(annot, 0, TextLayout.OutlineContent(overlay, geometry.BoxToUser(overlay.X, overlay.Y, overlay.Rotation), color));
             if (!ok)
             {
-                throw new PdfSaveException("The text annotation could not be written.");
+                throw new PdfSaveException(L.T("The text annotation could not be written."));
             }
         }
         finally
@@ -458,9 +459,9 @@ public static class PdfExporter
 
     private static string Describe(Exception ex) => ex switch
     {
-        UnauthorizedAccessException => "Access denied. Choose another folder or check the file is not read-only.",
-        IOException => "The file could not be written. It may be open in another program.\n\n" + ex.Message,
-        _ => "The PDF could not be saved: " + ex.Message,
+        UnauthorizedAccessException => L.T("Access denied. Choose another folder or check the file is not read-only."),
+        IOException => L.T("The file could not be written. It may be open in another program.\n\n{0}", ex.Message),
+        _ => L.T("The PDF could not be saved: {0}", ex.Message),
     };
 
     private static void TryDelete(string path)

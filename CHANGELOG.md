@@ -10,6 +10,21 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+### Added
+
+- **Spanish**: PdfDesk is shown in Spanish when Windows is, and in English otherwise. **⋯ › Language**
+  chooses one or the other.
+- **Print** (Ctrl+P): all pages, the current one, the selected ones or a range, including unsaved changes.
+  Pages keep their real size and are only shrunk when larger than the paper.
+- **Duplicate page** (Ctrl+D): copies the selected pages with the text and images added to them.
+- **Right-click menu** on the page thumbnails with the page commands.
+- **Dark mode**: follows the app mode of Windows, or choose light or dark in **⋯ › Theme**.
+
+### Changed
+
+- New look with the Windows 11 style. Font size, color and the other text box buttons now float over the
+  page, and only while a text tool or text box is active.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

@@ -16,6 +16,12 @@ public sealed class AppSettings
 
     public bool WindowMaximized { get; set; }
 
+    /// <summary>"en", "es" or "auto" (the language of Windows).</summary>
+    public string Language { get; set; } = "auto";
+
+    /// <summary>"light", "dark" or "auto" (the app mode of Windows).</summary>
+    public string Theme { get; set; } = "auto";
+
     public string? LastFolder { get; set; }
 
     /// <summary>Folder of the last image placed on a page (signatures are usually kept together).</summary>
