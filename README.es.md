@@ -43,6 +43,7 @@ Las capturas usan documentos de ejemplo ficticios.
 
 Descarga `PdfDesk.exe` de la [última versión](https://github.com/Miguel897/pdfdesk/releases/latest).
 Es un único archivo autónomo: sin instalador, sin instalar .NET y sin permisos de administrador.
+De uso gratuito, también en empresas ([licencia](#licencia)).
 
 Requisitos: Windows 10/11 x64.
 
@@ -116,6 +117,9 @@ archivos nunca salen de tu PC. Lo único que escribe, además de tus PDF, es lo 
 | Registro de «Abrir con» | `HKCU\Software\Classes\PdfDesk.pdf`, `HKCU\Software\Classes\Applications\PdfDesk.exe` |
 
 ## Desarrollo
+
+El código se publica para que cualquiera pueda revisarlo; la [licencia](#licencia) no permite modificarlo ni
+reutilizarlo.
 
 La compilación, la publicación de versiones y la estructura del proyecto se describen en el
 [README en inglés](README.md#build).

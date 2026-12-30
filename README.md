@@ -43,6 +43,7 @@ The screenshots use fictional sample documents.
 
 Get `PdfDesk.exe` from the [latest release](https://github.com/Miguel897/pdfdesk/releases/latest).
 It is a single self-contained file: no installer, no .NET install, no admin rights.
+Free for personal and business use ([license](#license)).
 
 Requirements: Windows 10/11 x64.
 
@@ -115,6 +116,9 @@ account. Your files never leave your PC. The only things it writes besides your 
 | "Open with" registration | `HKCU\Software\Classes\PdfDesk.pdf`, `HKCU\Software\Classes\Applications\PdfDesk.exe` |
 
 ## Build
+
+Notes for the maintainer. The source is published so that anyone can review it; the [license](#license) does
+not allow modifying or reusing it.
 
 Requires the .NET 10 SDK.
 
