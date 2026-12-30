@@ -292,7 +292,7 @@ moved over the target (atomic on the same volume).
   on every push/PR and Dependabot.
 - Since v0.2.0 the version comes from the git tag (MinVer) and the release notes from the tag's
   section in `CHANGELOG.md`. The exe embeds `THIRD-PARTY-NOTICES.txt` (shown in About), as the
-  bundled licenses require.
+  bundled licenses require, and PdfDesk's own `LICENSE`.
 
 ### 7.6 Dependency trust
 

@@ -2,7 +2,7 @@ PdfDesk third-party notices
 ===========================
 
 PdfDesk.exe includes the following third-party software. Each component is listed with its
-license. PdfDesk itself is licensed under the MIT License (see LICENSE).
+license. PdfDesk itself is licensed under the PdfDesk License (see LICENSE).
 
 ================================================================================
 .NET runtime and libraries

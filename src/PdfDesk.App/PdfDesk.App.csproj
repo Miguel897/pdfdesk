@@ -28,6 +28,8 @@
     <Resource Include="Assets\PdfDesk.ico" />
     <!-- Required by the bundled components' licenses; shown in About › Third-party notices. -->
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <!-- Users download only the exe, so it carries its own license; shown in About › License. -->
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
   </ItemGroup>
 
   <!-- dotnet publish src/PdfDesk.App -c Release -r win-x64  =>  one self-contained PdfDesk.exe -->

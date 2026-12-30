@@ -1,21 +1,67 @@
-MIT License
+PdfDesk License
 
-Copyright (c) 2026 Miguel
+Copyright (c) 2026 Miguel. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+"Software" means PdfDesk: its executable, source code, documentation, images and
+other files in its repository, except the third-party components in section 5.
+"You" means the person or the organization using the Software.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Permitted use
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+You may, free of charge:
+
+  a) install and use the released PdfDesk executable on any number of devices, for
+     any purpose, including commercial and professional use inside a company or
+     other organization;
+  b) copy the unmodified executable, with its notices, as needed for that use,
+     including backups and deployment to the devices of your own organization and
+     the people working for it;
+  c) read the published source code to review how the Software works and its
+     security.
+
+The files you create or edit with the Software are yours. This license places no
+conditions on them.
+
+2. Restrictions
+
+Without prior written permission from the copyright holder, you may not:
+
+  a) modify, adapt or translate the Software, or create works derived from it;
+  b) use the source code, or any part of it, in other software or projects;
+  c) redistribute, publish, sell, rent, sublicense or offer the Software to third
+     parties, whether modified or not (linking to its official download page is
+     allowed);
+  d) decompile, disassemble or reverse engineer the executable;
+  e) remove or change copyright, license or third-party notices.
+
+These restrictions do not limit rights that the law grants you and that cannot be
+excluded by agreement, nor the rights that GitHub's Terms of Service give to
+other GitHub users over content in public repositories.
+
+3. Ownership
+
+The Software is licensed, not sold. All rights not expressly granted are reserved.
+
+4. Termination
+
+These permissions end if you break this license. You must then stop using the
+Software and delete your copies.
+
+5. Third-party components
+
+The Software includes third-party components under their own licenses, listed in
+THIRD-PARTY-NOTICES.txt. Those licenses govern those components, and nothing here
+limits the rights they give you.
+
+6. Earlier versions
+
+PdfDesk 0.6.0 and earlier were published under the MIT License. This license does
+not change the rights already granted for those versions.
+
+7. No warranty and limitation of liability
+
+To the extent permitted by law, the Software is provided "as is", without warranty
+of any kind, express or implied, including the warranties of merchantability,
+fitness for a particular purpose and noninfringement, and the copyright holder is
+not liable for any claim, damages or other liability arising from the Software or
+its use.

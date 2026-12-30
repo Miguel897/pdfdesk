@@ -7,7 +7,7 @@ Nada sale de tu PC y nada se escribe hasta que pulsas **Guardar**.
 
 [![CI](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml)
 [![Última versión](https://img.shields.io/github/v/release/Miguel897/pdfdesk?label=versi%C3%B3n)](https://github.com/Miguel897/pdfdesk/releases/latest)
-[![Licencia: MIT](https://img.shields.io/github/license/Miguel897/pdfdesk?label=licencia)](LICENSE)
+[![Licencia: uso gratuito](https://img.shields.io/badge/licencia-uso%20gratuito-blue)](LICENSE)
 [![Hoja de ruta](https://img.shields.io/badge/hoja%20de%20ruta-GitHub%20Project-blue)](https://github.com/users/Miguel897/projects/2)
 
 ![PdfDesk mostrando un informe con las miniaturas de sus páginas](docs/images/es/viewer.png)
@@ -122,7 +122,9 @@ La compilación, la publicación de versiones y la estructura del proyecto se de
 
 ## Licencia
 
-MIT, consulta [LICENSE](LICENSE).
+PdfDesk es de uso gratuito, también **con fines comerciales en empresas**, pero no es código abierto: el
+código se puede leer, pero no modificar, reutilizar en otros proyectos ni redistribuir. Los términos exactos
+están en [LICENSE](LICENSE) (en inglés). Las versiones hasta la 0.6.0 se publicaron con licencia MIT y la conservan.
 
 PdfDesk.exe incluye PDFium, CommunityToolkit.Mvvm y el entorno de ejecución de .NET. Sus licencias están en
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) y también en la aplicación, en **⋯ › Acerca de PdfDesk**.
