@@ -10,6 +10,10 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+### Changed
+
+- The license and **⋯ › About PdfDesk** show the full name of the copyright holder.
+
 ## [0.7.0] - 2026-12-30
 
 ### Changed

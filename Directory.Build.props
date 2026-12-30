@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Product>PdfDesk</Product>
     <Company>miguel</Company>
-    <Copyright>© 2026 Miguel</Copyright>
+    <Copyright>© 2026 Miguel Angel Muñoz</Copyright>
     <!-- The version comes from the latest vX.Y.Z git tag (MinVer); untagged commits get a pre-release
          version such as 0.1.2-alpha.0.3. Needs full history in CI (fetch-depth: 0). -->
     <MinVerTagPrefix>v</MinVerTagPrefix>
