@@ -7,7 +7,7 @@ Nothing leaves your PC, and nothing is written until you click **Save**.
 
 [![CI](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel897/pdfdesk/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Miguel897/pdfdesk)](https://github.com/Miguel897/pdfdesk/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/Miguel897/pdfdesk)](LICENSE)
+[![License: free to use](https://img.shields.io/badge/license-free%20to%20use-blue)](LICENSE)
 [![Roadmap](https://img.shields.io/badge/roadmap-GitHub%20Project-blue)](https://github.com/users/Miguel897/projects/2)
 
 ![PdfDesk showing a report with page thumbnails](docs/images/viewer.png)
@@ -43,6 +43,7 @@ The screenshots use fictional sample documents.
 
 Get `PdfDesk.exe` from the [latest release](https://github.com/Miguel897/pdfdesk/releases/latest).
 It is a single self-contained file: no installer, no .NET install, no admin rights.
+Free for personal and business use ([license](#license)).
 
 Requirements: Windows 10/11 x64.
 
@@ -116,6 +117,9 @@ account. Your files never leave your PC. The only things it writes besides your 
 
 ## Build
 
+Notes for the maintainer. The source is published so that anyone can review it; the [license](#license) does
+not allow modifying or reusing it.
+
 Requires the .NET 10 SDK.
 
 ```powershell
@@ -156,7 +160,9 @@ Rendering and saving use [PDFium](https://pdfium.googlesource.com/pdfium/) (Chro
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+PdfDesk is free to use, also **commercially inside companies**, but it is not open source: the code may be
+read, not modified, reused in other projects or redistributed. See [LICENSE](LICENSE) for the exact terms.
+Versions up to 0.6.0 were published under the MIT License and keep it.
 
 PdfDesk.exe bundles PDFium, CommunityToolkit.Mvvm and the .NET runtime. Their licenses are
 in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), also shown in the app under **⋯ › About PdfDesk**.

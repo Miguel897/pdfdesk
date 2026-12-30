@@ -21,13 +21,14 @@
         <WrapPanel Margin="0,14,0,0">
             <TextBlock Margin="0,0,16,0"><Hyperlink NavigateUri="https://github.com/Miguel897/pdfdesk" RequestNavigate="Link_RequestNavigate"><Run Text="{l:T 'Website and source code'}" /></Hyperlink></TextBlock>
             <TextBlock Margin="0,0,16,0"><Hyperlink NavigateUri="https://github.com/Miguel897/pdfdesk/issues/new" RequestNavigate="Link_RequestNavigate"><Run Text="{l:T 'Report a problem'}" /></Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,16,0"><Hyperlink Click="License_Click"><Run Text="{l:T 'License'}" /></Hyperlink></TextBlock>
             <TextBlock><Hyperlink Click="Notices_Click"><Run Text="{l:T 'Third-party notices'}" /></Hyperlink></TextBlock>
         </WrapPanel>
 
         <TextBox x:Name="NoticesBox" Visibility="Collapsed" Height="260" Margin="0,12,0,0" IsReadOnly="True"
                  FontFamily="Consolas" FontSize="11" TextWrapping="NoWrap"
                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                 AutomationProperties.Name="{l:T 'Third-party notices'}" />
+                 AutomationProperties.Name="{l:T 'License and notices'}" />
 
         <Button Content="{l:T 'Close'}" IsCancel="True" IsDefault="True" Padding="16,4" Margin="0,16,0,0" HorizontalAlignment="Right" />
     </StackPanel>

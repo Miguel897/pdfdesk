@@ -10,6 +10,12 @@ as the release notes and fails if it is missing.
 
 ## [Unreleased]
 
+### Changed
+
+- **New license**: PdfDesk stays free to use, also commercially inside companies, but its code may no longer
+  be modified, reused in other projects or redistributed. Versions up to 0.6.0 keep the MIT License.
+  **⋯ › About PdfDesk** shows the license.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added
